@@ -145,6 +145,9 @@ fun TodayScreen(
     update: @Composable () -> Unit = {},
 ) {
     var choosing by rememberSaveable { mutableStateOf(false) }
+    // Goes by the routine. A different choice lasts until the next class
+    val byTime = routine.classAt(now)?.course
+    var chosen by rememberSaveable(byTime, now.toLocalDate().toEpochDay()) { mutableStateOf<String?>(null) }
     var offset by rememberSaveable { mutableLongStateOf(0) }
     val today = now.toLocalDate()
     val date = today.plusDays(offset)
@@ -180,12 +183,17 @@ fun TodayScreen(
             }
         }
         if (onPhoto != null && offset == 0L) item {
-            val current = routine.classAt(now)?.course
-            OutlinedButton({ if (current != null) onPhoto(current) else choosing = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                shape = MaterialTheme.shapes.small, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-                Icon(painterResource(R.drawable.ic_camera), null, Modifier.size(20.dp))
-                Text(if (current != null) "Board photo for $current" else "Board photo", Modifier.padding(start = 8.dp),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val subject = chosen?.takeIf { it in routine.courses } ?: byTime
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton({ if (subject != null) onPhoto(subject) else choosing = true }, Modifier.weight(1f).heightIn(min = 56.dp),
+                    shape = MaterialTheme.shapes.small, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    contentPadding = PaddingValues(16.dp, 8.dp)) {
+                    Icon(painterResource(R.drawable.ic_camera), null, Modifier.size(20.dp))
+                    Text(if (subject != null) "Board photo for $subject" else "Board photo", Modifier.padding(start = 12.dp),
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                if (subject != null) TextButton({ choosing = true }, Modifier.heightIn(min = 48.dp)
+                    .semantics { contentDescription = "Change the subject for board photos" }) { Text("Change") }
             }
         }
         val rest = classes.filter { it != focus }
@@ -214,6 +222,7 @@ fun TodayScreen(
     }
     if (choosing && onPhoto != null) ChoiceDialog("Which subject?", routine.courses, { choosing = false }) {
         choosing = false
+        chosen = routine.courses[it]
         onPhoto(routine.courses[it])
     }
 }

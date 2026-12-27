@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -32,7 +33,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 
 /** Has already checked for updates today, so tests stay off the network. */
-class OfflineApp : android.app.Application() {
+open class OfflineApp : android.app.Application() {
     override fun onCreate() {
         super.onCreate()
         prefs().edit().putLong("checked", System.currentTimeMillis()).commit()
@@ -88,7 +89,7 @@ class AppTest {
         ui.onNodeWithText("Dipesh Sapkota").assertExists()
         shot("11-about")
         ui.onNodeWithText("What's new").performScrollTo().performClick()
-        ui.onNodeWithText("1.6").assertExists()
+        ui.onNodeWithText("1.7").assertExists()
         shot("12-news")
         ui.onNodeWithContentDescription("Back").performClick()
         ui.onNodeWithText("Report a problem").performScrollTo().performClick()
@@ -149,7 +150,10 @@ class TodayTest {
             }
         }
         ui.onNodeWithText("Board photo for Theory of Computation").performClick()
-        assertEquals(listOf("Theory of Computation"), shotFor)
+        ui.onNodeWithText("Change").performClick()
+        ui.onAllNodesWithText("Microprocessors").onLast().performScrollTo().performClick()
+        ui.onNodeWithText("Board photo for Microprocessors").performClick() // stays chosen
+        assertEquals(listOf("Theory of Computation", "Microprocessors", "Microprocessors"), shotFor)
         ui.onNodeWithText("skips left").assertExists()
         ui.onNodeWithText("5").assertExists()
         ui.onNodeWithContentDescription("Go. Skip this and you're at 73%.").assertExists()

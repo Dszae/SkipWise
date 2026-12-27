@@ -2,6 +2,11 @@ package app.skipwise
 
 import android.app.NotificationManager
 import android.app.job.JobScheduler
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -10,10 +15,12 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import java.io.IOException
 import java.net.InetAddress
@@ -57,8 +64,8 @@ class UpdatesTest {
         assertEquals(0, manager.activeNotifications.size)
     }
 
-    @Test fun checksOnceADayInTheBackground() {
-        Updates.scheduleDaily(context)
+    @Test fun checksInTheBackground() {
+        Updates.scheduleChecks(context)
         val job = context.getSystemService(JobScheduler::class.java).allPendingJobs.single()
         assertTrue(job.isPeriodic && job.isPersisted)
     }
@@ -99,8 +106,42 @@ class UpdatesTest {
     /** Reads the real release page. Runs only when LIVE is set. */
     @Test fun readsTheRealReleasePage() {
         assumeTrue(System.getenv("LIVE") != null)
-        Updates.check(context)
-        val latest = Updates.parse(context.prefs().getString("release", null)!!)!!
+        val latest = Updates.parse(Updates.releaseJson())!!
+        assertEquals(latest.version, Updates.latestVersion())
         println("Live release: ${latest.version}, ${latest.size} bytes")
+    }
+}
+
+/** Starts with an update already found. */
+class UpdateFoundApp : OfflineApp() {
+    override fun onCreate() {
+        super.onCreate()
+        prefs().edit().putString("release", """{"tag_name":"v99.0","assets":[{"name":"SkipWise.apk","size":10,
+            "browser_download_url":"https://github.com/Dszae/SkipWise/releases/download/v99.0/SkipWise.apk",
+            "digest":"sha256:${"a".repeat(64)}"}]}""").commit()
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w400dp-h860dp-xhdpi", application = UpdateFoundApp::class)
+class UpdateAlertTest {
+    @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+
+    private fun waitFor(text: String) =
+        ui.waitUntil(20_000) { ui.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+
+    @Test fun alertComesOnceAndTheBannerStays() {
+        waitFor("Import .ics file")
+        val vm = ViewModelProvider(ui.activity)[RoutineViewModel::class.java]
+        ui.runOnUiThread {
+            vm.drafts = Ics.parse(javaClass.getResource("/routine.ics")!!.readText())
+            vm.saveDrafts()
+        }
+        waitFor("Update now")
+        ui.onNodeWithText("Later").performClick()
+        ui.onNodeWithText("Update now").assertDoesNotExist()
+        ui.onNodeWithText("SkipWise 99.0 is ready").assertExists()
+        assertFalse(Updates.shouldAlert(ui.activity, vm.update!!))
     }
 }

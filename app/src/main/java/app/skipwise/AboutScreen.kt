@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -37,6 +38,10 @@ import androidx.compose.ui.unit.dp
 private const val REPO = "https://github.com/Dszae/SkipWise"
 
 private val news = listOf(
+    "1.7" to listOf(
+        "An alert when you open the app and a new version is out",
+        "Board photos pick the subject from your routine all day, with a Change button",
+    ),
     "1.6" to listOf(
         "Delete board photos in the app. Hold a photo to see the option",
         "Problem reports are sent straight from the app, with no email app",
@@ -152,6 +157,15 @@ private fun LinkRow(text: String, onClick: () -> Unit) = Row(
     Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
     Icon(painterResource(R.drawable.ic_next), null, Modifier.size(18.dp), tint = quietText)
 }
+
+@Composable
+fun UpdateAlert(version: String, onLater: () -> Unit, onUpdate: () -> Unit) = AlertDialog(
+    onDismissRequest = onLater,
+    title = { Text("SkipWise $version is ready", style = MaterialTheme.typography.titleLarge) },
+    text = { Text("It installs from here. Your routine and attendance are kept.") },
+    confirmButton = { TextButton(onUpdate) { Text("Update now") } },
+    dismissButton = { TextButton(onLater) { Text("Later") } },
+)
 
 @Composable
 fun UpdateBanner(version: String, progress: Int?, onUpdate: () -> Unit) = Panel {

@@ -60,6 +60,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent { SkipWiseTheme { Surface(Modifier.fillMaxSize()) { App(vm) } } }
     }
+
+    override fun onStart() {
+        super.onStart()
+        vm.opened()
+    }
 }
 
 enum class Screen(val title: String, val icon: Int) {
@@ -153,33 +158,41 @@ fun App(vm: RoutineViewModel) {
                 vm.message = "This phone has no browser to open that."
             }
         }
-        else -> Scaffold(bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
-                for (item in tabs) NavigationBarItem(
-                    selected = tab == item.ordinal, onClick = { tab = item.ordinal },
-                    icon = { Icon(painterResource(item.icon), null, Modifier.size(22.dp)) },
-                    label = { Text(item.title, maxLines = 1, softWrap = false) },
-                )
+        else -> {
+            val ready = vm.update
+            if (vm.updateAlert && ready != null) UpdateAlert(ready.version, vm::answerAlert) {
+                vm.answerAlert()
+                tab = 0 // where the progress shows
+                vm.installUpdate()
             }
-        }) { padding ->
-            Crossfade(tab, Modifier.padding(padding), tween(160), label = "tab") { shown ->
-                when (Screen.entries[shown]) {
-                    Screen.Today -> TodayScreen(routine, now, vm::mark, takePhoto.takeIf { boardsSupported }, vm.travel, { about = true }) {
-                        vm.update?.let { UpdateBanner(it.version, vm.updateProgress, vm::installUpdate) }
-                    }
-                    Screen.Plan -> PlanScreen(routine, now.toLocalDate(), vm.name, vm.travel, vm.friends, PlanActions(
-                        setName = vm::rename, setTravel = vm::changeTravel, scan = importing.scan, removeFriend = vm::removeFriend,
-                        showCode = { code = "${vm.name.trim()}'s attendance" to ShareCode.write(routine.student(vm.name, now.toLocalDate()), withAttendance = true) },
-                        report = { report = reportCard(routine.weekReport(now.toLocalDate())) },
-                    ))
-                    Screen.Attendance -> AttendanceScreen(routine, vm::setBaseline, vm::setMinPercent)
-                    Screen.Routine -> RoutineScreen(routine.slots, importing) {
-                        code = "Class routine" to ShareCode.write(routine.student("", now.toLocalDate()), withAttendance = false)
-                    }
-                    Screen.Photos -> {
-                        // On every return, since photos can be deleted in the gallery
-                        LifecycleResumeEffect(Unit) { vm.loadPhotos(); onPauseOrDispose {} }
-                        PhotosScreen(vm.photos, vm.boardTexts, routine.courses, openPhoto, vm::deletePhoto, vm::movePhoto)
+            Scaffold(bottomBar = {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
+                    for (item in tabs) NavigationBarItem(
+                        selected = tab == item.ordinal, onClick = { tab = item.ordinal },
+                        icon = { Icon(painterResource(item.icon), null, Modifier.size(22.dp)) },
+                        label = { Text(item.title, maxLines = 1, softWrap = false) },
+                    )
+                }
+            }) { padding ->
+                Crossfade(tab, Modifier.padding(padding), tween(160), label = "tab") { shown ->
+                    when (Screen.entries[shown]) {
+                        Screen.Today -> TodayScreen(routine, now, vm::mark, takePhoto.takeIf { boardsSupported }, vm.travel, { about = true }) {
+                            vm.update?.let { UpdateBanner(it.version, vm.updateProgress, vm::installUpdate) }
+                        }
+                        Screen.Plan -> PlanScreen(routine, now.toLocalDate(), vm.name, vm.travel, vm.friends, PlanActions(
+                            setName = vm::rename, setTravel = vm::changeTravel, scan = importing.scan, removeFriend = vm::removeFriend,
+                            showCode = { code = "${vm.name.trim()}'s attendance" to ShareCode.write(routine.student(vm.name, now.toLocalDate()), withAttendance = true) },
+                            report = { report = reportCard(routine.weekReport(now.toLocalDate())) },
+                        ))
+                        Screen.Attendance -> AttendanceScreen(routine, vm::setBaseline, vm::setMinPercent)
+                        Screen.Routine -> RoutineScreen(routine.slots, importing) {
+                            code = "Class routine" to ShareCode.write(routine.student("", now.toLocalDate()), withAttendance = false)
+                        }
+                        Screen.Photos -> {
+                            // On every return, since photos can be deleted in the gallery
+                            LifecycleResumeEffect(Unit) { vm.loadPhotos(); onPauseOrDispose {} }
+                            PhotosScreen(vm.photos, vm.boardTexts, routine.courses, openPhoto, vm::deletePhoto, vm::movePhoto)
+                        }
                     }
                 }
             }

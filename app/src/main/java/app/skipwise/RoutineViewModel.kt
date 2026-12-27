@@ -41,12 +41,13 @@ data class Routine(
     fun statusOf(slot: Slot, date: LocalDate) =
         marks.find { it.course == slot.course && it.date == date.toEpochDay() && it.start == slot.start }?.status
 
-    /** The class running now, or the one that ended in the last 15 minutes. */
+    /** The class running now, or else the last one that ended today, or the first one still to come. */
     fun classAt(now: LocalDateTime): Slot? {
         val minute = now.hour * 60 + now.minute
         val today = slots.filter { it.isOn(now.toLocalDate()) && statusOf(it, now.toLocalDate()) != Status.CANCELLED }
         return today.filter { minute in it.start until it.end }.maxByOrNull { it.start }
-            ?: today.filter { minute - it.end in 0..15 }.maxByOrNull { it.end }
+            ?: today.filter { it.end <= minute }.maxByOrNull { it.end }
+            ?: today.minByOrNull { it.start }
     }
 }
 
@@ -87,14 +88,24 @@ class RoutineViewModel(private val app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch { Reminders.schedule(app) }
-        Updates.scheduleDaily(app)
-        if (Updates.checkIsDue(app)) checkForUpdate(quietly = true)
+        Updates.scheduleChecks(app)
+    }
+
+    fun opened() { if (Updates.checkIsDue(app)) checkForUpdate(quietly = true) }
+
+    var updateAlert by mutableStateOf(update?.let { Updates.shouldAlert(app, it) } == true)
+        private set
+
+    fun answerAlert() {
+        updateAlert = false
+        update?.let { Updates.alerted(app, it) }
     }
 
     fun checkForUpdate(quietly: Boolean = false) {
         viewModelScope.launch {
             try {
                 update = withContext(Dispatchers.IO) { Updates.check(app) }
+                updateAlert = update?.let { Updates.shouldAlert(app, it) } == true
                 if (!quietly && update == null) message = "You have the newest version."
             } catch (e: IOException) {
                 if (!quietly) message = "Couldn't reach GitHub. Check your internet and try again."

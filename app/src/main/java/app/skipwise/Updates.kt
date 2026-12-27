@@ -32,9 +32,10 @@ data class Release(val version: String, val apk: String, val size: Long, val sha
 
 /** Finds new versions on GitHub and installs them. Android itself refuses any APK not signed by the same key. */
 object Updates {
+    private const val PAGE = "https://github.com/Dszae/SkipWise/releases/latest"
     private const val LATEST = "https://api.github.com/repos/Dszae/SkipWise/releases/latest"
     private const val DOWNLOADS = "https://github.com/Dszae/SkipWise/releases/download/"
-    private const val DAY = 24 * 60 * 60 * 1000L
+    private const val JOB_EVERY = 6 * 60 * 60 * 1000L
     private const val JOB = 1
 
     fun installed(context: Context): String =
@@ -63,19 +64,39 @@ object Updates {
 
     /** Asks GitHub. Throws IOException when offline. */
     fun check(context: Context): Release? {
-        val json = open(LATEST).run { try { inputStream.use { it.readBytes().decodeToString() } } finally { disconnect() } }
-        if (parse(json) == null) throw IOException("Unreadable release")
-        context.prefs().edit { putString("release", json); putLong("checked", System.currentTimeMillis()) }
+        val latest = latestVersion()
+        if (isNewer(latest, installed(context)) && pending(context)?.version != latest) {
+            val json = releaseJson()
+            if (parse(json) == null) throw IOException("Unreadable release")
+            context.prefs().edit { putString("release", json) }
+        }
+        context.prefs().edit { putLong("checked", System.currentTimeMillis()) }
         return pending(context)
     }
 
-    fun checkIsDue(context: Context) = System.currentTimeMillis() - context.prefs().getLong("checked", 0) > DAY
+    /** Read from where the releases page redirects. GitHub's API allows only 60 requests an hour per network, too few for a college. */
+    fun latestVersion(): String = open(PAGE, expect = 302).run {
+        try { getHeaderField("Location").orEmpty().substringAfter("/tag/v", "") } finally { disconnect() }
+    }.ifEmpty { throw IOException("No release") }
 
-    fun scheduleDaily(context: Context) {
+    fun releaseJson(): String =
+        open(LATEST).run { try { inputStream.use { it.readBytes().decodeToString() } } finally { disconnect() } }
+
+    /** Every time the app opens, but not again when it only rotates or comes back from the camera. */
+    fun checkIsDue(context: Context) = System.currentTimeMillis() - context.prefs().getLong("checked", 0) !in 0..60_000L
+
+    /** True until the user has answered the alert for this version. */
+    fun shouldAlert(context: Context, release: Release) = context.prefs().getString("alerted", null) != release.version
+
+    /** The notification isn't needed any more either. */
+    fun alerted(context: Context, release: Release) =
+        context.prefs().edit { putString("alerted", release.version); putString("announced", release.version) }
+
+    fun scheduleChecks(context: Context) {
         val jobs = context.getSystemService(JobScheduler::class.java)
-        if (jobs.getPendingJob(JOB) == null) jobs.schedule(
+        if (jobs.getPendingJob(JOB)?.intervalMillis != JOB_EVERY) jobs.schedule(
             JobInfo.Builder(JOB, ComponentName(context, UpdateJob::class.java))
-                .setPeriodic(DAY).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).build())
+                .setPeriodic(JOB_EVERY).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).build())
     }
 
     /** One notification per version. */
@@ -145,11 +166,12 @@ object Updates {
         apk.delete()
     }
 
-    private fun open(url: String) = (URL(url).openConnection() as HttpURLConnection).apply {
+    private fun open(url: String, expect: Int = 200) = (URL(url).openConnection() as HttpURLConnection).apply {
         connectTimeout = 15_000
         readTimeout = 20_000
         setRequestProperty("User-Agent", "SkipWise") // GitHub rejects requests without one
-        if (responseCode != 200) { disconnect(); throw IOException("HTTP $responseCode") }
+        instanceFollowRedirects = expect == 200
+        if (responseCode != expect) { disconnect(); throw IOException("HTTP $responseCode") }
     }
 }
 
@@ -159,7 +181,7 @@ class UpdateJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         work = CoroutineScope(Dispatchers.IO).launch {
             runCatching { Updates.check(this@UpdateJob)?.let { Updates.announce(this@UpdateJob, it) } }
-            jobFinished(params, false) // when offline, tomorrow's check is soon enough
+            jobFinished(params, false) // when offline, the next check is soon enough
         }
         return true
     }

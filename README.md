@@ -30,7 +30,7 @@ A calendar tells you when class is. SkipWise tells you "5 skips left" or "Go. Sk
 
 **Keep the notes**
 
-- **Board photos** go into an album for the class you're in, in your phone's own gallery (Android 10 or newer).
+- **Board photos** go into an album for the class you're in, or any subject you choose, in your phone's own gallery (Android 10 or newer).
 - **Board search** finds a photo by the words written on it.
 
 **Set up fast**

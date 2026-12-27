@@ -95,11 +95,11 @@ class LogicTest {
         assertEquals("Theory of Computation", at(28, 11, 30)) // starts as the lab ends
         assertEquals("Computer Graphics and Visualization (Practical)", at(28, 11, 29))
         assertEquals("Communication English", at(28, 15, 30)) // just after the last class
-        assertNull(at(28, 15, 31))
-        assertNull(at(28, 9, 0))
+        assertEquals("Communication English", at(28, 20, 0)) // still the last class, in the evening
+        assertEquals("Computer Graphics and Visualization (Practical)", at(28, 9, 0)) // before the first one
         assertNull(at(27, 11, 30)) // Sunday
         val off = Mark("Theory of Computation", LocalDate.of(2026, 12, 28).toEpochDay(), 690, Status.CANCELLED)
-        assertNull(at(28, 12, 0, r.copy(marks = listOf(off))))
+        assertEquals("Computer Graphics and Visualization (Practical)", at(28, 12, 0, r.copy(marks = listOf(off))))
     }
 
     @Test fun albumNamesAreSafeFolders() {
