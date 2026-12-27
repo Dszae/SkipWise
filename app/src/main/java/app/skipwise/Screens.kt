@@ -2,6 +2,8 @@ package app.skipwise
 
 import android.util.Size
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -17,25 +19,31 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -50,14 +58,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -79,23 +95,43 @@ val Status.label get() = when (this) {
 
 private val weekFromSunday = listOf(7, 1, 2, 3, 4, 5, 6)
 fun dayName(day: Int, style: TextStyle = TextStyle.FULL) = DayOfWeek.of(day).getDisplayName(style, Locale.ENGLISH)
-private val dateFormat = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLISH)
+private val dayAndMonth = DateTimeFormatter.ofPattern("d MMMM", Locale.ENGLISH)
+private val fullDate = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLISH)
+val screenPadding = PaddingValues(20.dp, 16.dp, 20.dp, 32.dp)
 
 fun Int.asTime(): String = "%d:%02d %s".format(Locale.ENGLISH, (this / 60 + 11) % 12 + 1, this % 60, if (this < 720) "am" else "pm")
 private fun Slot.hours() = "${start.asTime()} – ${end.asTime()}"
 
+/** The latest marks for a course, oldest first. */
+private fun Routine.register(course: String) =
+    marks.filter { it.course == course }.sortedWith(compareBy({ it.date }, { it.start })).takeLast(10).map { it.status }
+
 @Composable
-fun WelcomeScreen(importing: ImportActions) = Column(
-    Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
-    Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-) {
-    Text("SkipWise", style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.primary)
-    Text("Add your college routine and find out which classes you can afford to skip.",
-        Modifier.padding(bottom = 12.dp), style = MaterialTheme.typography.bodyLarge)
-    Button(importing.ics, Modifier.fillMaxWidth()) { Text("Import .ics file") }
-    OutlinedButton(importing.photo, Modifier.fillMaxWidth()) { Text("Import a photo") }
-    OutlinedButton(importing.scan, Modifier.fillMaxWidth()) { Text("Scan a classmate's code") }
-    TextButton(importing.byHand, Modifier.fillMaxWidth()) { Text("Type it in") }
+fun WelcomeScreen(importing: ImportActions) {
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp), Arrangement.spacedBy(12.dp)) {
+        Text("SkipWise", style = MaterialTheme.typography.titleMedium)
+        // A term in a register: mostly ticks, a few well chosen crosses
+        val crosses = setOf(8, 17, 22, 33)
+        BoardPanel {
+            Canvas(Modifier.fillMaxWidth().aspectRatio(7f / 6f)) {
+                val cell = size.width / 7
+                for (i in 0 until 42) penMark(
+                    if (i in crosses) Status.SKIPPED else Status.WENT,
+                    Offset((i % 7) * cell + cell * .22f, (i / 7) * cell + cell * .22f), cell * .56f,
+                    if (i in crosses) Board.gold else Board.quiet, 2.5.dp.toPx())
+            }
+        }
+        Text("Can I skip this class?", Modifier.padding(top = 20.dp), style = MaterialTheme.typography.displaySmall)
+        Text("Add your college routine and get an answer for every class, based on your attendance.",
+            Modifier.padding(bottom = 12.dp), style = MaterialTheme.typography.bodyLarge, color = quietText)
+        MainButton("Import .ics file", Modifier.fillMaxWidth(), onClick = importing.ics)
+        SideButton("Use a photo, QR code or type it in", Modifier.fillMaxWidth()) { choosing = true }
+    }
+    if (choosing) ChoiceDialog("Add your routine", listOf("Photo of the timetable", "Scan a classmate's code", "Type it in"), { choosing = false }) {
+        choosing = false
+        when (it) { 0 -> importing.photo(); 1 -> importing.scan(); else -> importing.byHand() }
+    }
 }
 
 @Composable
@@ -105,98 +141,220 @@ fun TodayScreen(
     onMark: (List<Slot>, LocalDate, Status?) -> Unit,
     onPhoto: ((String) -> Unit)?, // null when this phone can't save board photos
     travel: Int = 0,
+    onAbout: () -> Unit = {},
+    update: @Composable () -> Unit = {},
 ) {
     var choosing by rememberSaveable { mutableStateOf(false) }
     var offset by rememberSaveable { mutableLongStateOf(0) }
-    val date = now.toLocalDate().plusDays(offset)
+    val today = now.toLocalDate()
+    val date = today.plusDays(offset)
     val classes = routine.slots.filter { it.isOn(date) }
+    fun started(slot: Slot) = date.atStartOfDay().plusMinutes(slot.start.toLong()) <= now
+    // The class that's on, or the next one
+    val focus = if (offset != 0L) null else classes.firstOrNull {
+        date.atStartOfDay().plusMinutes(it.end.toLong()) > now && routine.statusOf(it, date) != Status.CANCELLED
+    }
 
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(contentPadding = screenPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Text(date.format(dateFormat), style = MaterialTheme.typography.headlineSmall)
-            Row {
-                TextButton({ offset-- }) { Text("Previous") }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(dayName(date.dayOfWeek.value), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
+                    Text(date.format(dayAndMonth), style = MaterialTheme.typography.bodyMedium, color = quietText)
+                }
                 if (offset != 0L) TextButton({ offset = 0 }) { Text("Today") }
-                TextButton({ offset++ }) { Text("Next") }
+                IconAction(R.drawable.ic_previous, "Previous week") { offset -= 7 }
+                IconAction(R.drawable.ic_next, "Next week") { offset += 7 }
+                IconAction(R.drawable.ic_info, "About SkipWise", onAbout)
             }
-            if (onPhoto != null && offset == 0L) {
-                val current = routine.classAt(now)?.course
-                Button({ if (current != null) onPhoto(current) else choosing = true }, Modifier.fillMaxWidth()) {
-                    Text(if (current != null) "Board photo for $current" else "Board photo", textAlign = TextAlign.Center)
+        }
+        item { WeekStrip(date, today, routine) { offset = it.toEpochDay() - today.toEpochDay() } }
+        item { update() }
+        // Too late to be useful once the day has started
+        if (classes.isNotEmpty() && !started(classes.minBy { it.start })) worthGoing(routine.student("", today), date, travel)?.let { warning ->
+            item { Panel { Text(warning, Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium) } }
+        }
+        if (focus != null) item {
+            FocusClass(focus, routine, cancelWarning(focus, routine.marks, date), started(focus), routine.statusOf(focus, date)) {
+                onMark(listOf(focus), date, it)
+            }
+        }
+        if (onPhoto != null && offset == 0L) item {
+            val current = routine.classAt(now)?.course
+            OutlinedButton({ if (current != null) onPhoto(current) else choosing = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                shape = MaterialTheme.shapes.small, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+                Icon(painterResource(R.drawable.ic_camera), null, Modifier.size(20.dp))
+                Text(if (current != null) "Board photo for $current" else "Board photo", Modifier.padding(start = 8.dp),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        val rest = classes.filter { it != focus }
+        if (rest.isNotEmpty()) item {
+            Panel {
+                rest.forEachIndexed { i, slot ->
+                    if (i > 0) Hairline()
+                    ClassRow(slot, routine, cancelWarning(slot, routine.marks, date), started(slot), routine.statusOf(slot, date)) {
+                        onMark(listOf(slot), date, it)
+                    }
                 }
             }
         }
-        // Too late to be useful once the day has started
-        val setOff = classes.minOfOrNull { it.start }?.let { date.atStartOfDay().plusMinutes(it.toLong()) }
-        if (setOff != null && now < setOff) worthGoing(routine.student("", now.toLocalDate()), date, travel)?.let { warning ->
-            item { Text(warning, style = MaterialTheme.typography.titleMedium) }
+        if (rest.any { !started(it) && routine.statusOf(it, date) == null }) item {
+            Text("Tap a later class to mark it cancelled", style = MaterialTheme.typography.bodySmall, color = quietText)
         }
-        if (classes.isEmpty()) item { Text("No classes.", style = MaterialTheme.typography.bodyLarge) }
-        items(classes) { slot ->
-            ClassCard(slot, routine, cancelWarning(slot, routine.marks, date), started = date.atStartOfDay().plusMinutes(slot.start.toLong()) <= now,
-                status = routine.statusOf(slot, date)) { onMark(listOf(slot), date, it) }
+        if (classes.isEmpty()) item {
+            Column(Modifier.fillMaxWidth().padding(vertical = 48.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
+                Text("No classes", style = MaterialTheme.typography.titleLarge)
+                Text("Nothing to skip", style = MaterialTheme.typography.bodyMedium, color = quietText)
+            }
         }
         if (classes.any { routine.statusOf(it, date) != Status.CANCELLED }) item {
-            TextButton({ onMark(classes, date, Status.CANCELLED) }) { Text("Holiday: cancel all classes") }
+            TextButton({ onMark(classes, date, Status.CANCELLED) }, Modifier.fillMaxWidth()) { Text("Holiday, cancel all classes") }
         }
     }
-    if (choosing && onPhoto != null) CourseDialog("Which subject?", routine.courses, { choosing = false }) {
+    if (choosing && onPhoto != null) ChoiceDialog("Which subject?", routine.courses, { choosing = false }) {
         choosing = false
-        onPhoto(it)
+        onPhoto(routine.courses[it])
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ClassCard(slot: Slot, routine: Routine, warning: String?, started: Boolean, status: Status?, onMark: (Status?) -> Unit) {
-    val tally = routine.tally(slot.course)
-    val verdict = tally.verdict(routine.minPercent)
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), Arrangement.spacedBy(4.dp)) {
-            Text(slot.hours(), style = MaterialTheme.typography.labelLarge)
-            Text(slot.course, style = MaterialTheme.typography.titleLarge)
-            if (slot.room.isNotBlank()) Text(slot.room, style = MaterialTheme.typography.bodyMedium)
-            if (status == null) Text(
-                verdict.text, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.titleMedium,
-                color = if (verdict.safe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-            )
-            if (status == null && warning != null) Text(warning)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (option in Status.entries) FilterChip(
-                    selected = status == option,
-                    onClick = { onMark(if (status == option) null else option) },
-                    // A class can be called off ahead of time, but not attended
-                    enabled = started || option == Status.CANCELLED,
-                    label = { Text(option.label) },
-                )
+private fun WeekStrip(selected: LocalDate, today: LocalDate, routine: Routine, onSelect: (LocalDate) -> Unit) {
+    val sunday = selected.minusDays(selected.dayOfWeek.value % 7L)
+    Row {
+        for (i in 0L..6L) {
+            val day = sunday.plusDays(i)
+            val chosen = day == selected
+            val busy = routine.slots.any { it.isOn(day) }
+            Column(
+                Modifier.weight(1f).clip(MaterialTheme.shapes.small)
+                    .background(if (chosen) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent)
+                    .selectable(chosen, role = Role.Tab) { onSelect(day) }
+                    .clearAndSetSemantics { contentDescription = day.format(fullDate); this.selected = chosen; onClick { onSelect(day); true } }
+                    .padding(vertical = 8.dp),
+                Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally,
+            ) {
+                Text(dayName(day.dayOfWeek.value, TextStyle.SHORT), style = MaterialTheme.typography.labelSmall, color = quietText)
+                Text("${day.dayOfMonth}", style = MaterialTheme.typography.titleMedium,
+                    color = if (day == today) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                Box(Modifier.size(4.dp).background(if (busy) quietText else Color.Transparent, CircleShape))
             }
         }
+    }
+}
+
+/** The number people open the app for. */
+private fun Tally.skipFigure(min: Int) = canSkip(min).let { if (held > 0 && it > 0) "$it" else "Go" }
+
+@Composable
+private fun FocusClass(slot: Slot, routine: Routine, warning: String?, started: Boolean, status: Status?, onMark: (Status?) -> Unit) = BoardPanel {
+    val tally = routine.tally(slot.course)
+    val skips = tally.canSkip(routine.minPercent)
+    Text(if (started) "Now, until ${slot.end.asTime()}" else "Next, ${slot.start.asTime()}",
+        style = MaterialTheme.typography.labelLarge, color = Board.quiet)
+    Text(slot.course, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.titleLarge)
+    if (slot.room.isNotBlank()) Text(slot.room, style = MaterialTheme.typography.bodyMedium, color = Board.quiet)
+    Row(Modifier.padding(top = 20.dp), Arrangement.spacedBy(12.dp)) {
+        Text(tally.skipFigure(routine.minPercent), Modifier.alignByBaseline(), style = MaterialTheme.typography.displayLarge, color = Board.gold)
+        if (tally.held > 0 && skips > 0) Text(if (skips == 1) "skip left" else "skips left", Modifier.alignByBaseline(), style = MaterialTheme.typography.titleLarge)
+    }
+    Text(
+        when {
+            tally.held == 0 -> "No attendance recorded yet"
+            skips > 0 -> "You're at ${tally.percent}% and need ${routine.minPercent}%"
+            else -> tally.verdict(routine.minPercent).text.removePrefix("Go. ").removeSuffix(".")
+        }, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium, color = Board.quiet)
+    if (warning != null) Text(warning, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium, color = Board.gold)
+    Register(routine.register(slot.course), Board.chalk, Modifier.padding(top = 16.dp))
+    Box(Modifier.padding(top = 20.dp)) {
+        if (started || status != null) MarkControl(status, onBoard = true, onMark)
+        else CallOff(Board.chalk) { onMark(Status.CANCELLED) }
+    }
+}
+
+/** A class can be called off ahead of time, but not attended. */
+@Composable
+private fun CallOff(color: Color, onClick: () -> Unit) = TextButton(onClick, contentPadding = PaddingValues(0.dp)) {
+    Text("Mark as cancelled", color = color)
+}
+
+@Composable
+private fun ClassRow(slot: Slot, routine: Routine, warning: String?, started: Boolean, status: Status?, onMark: (Status?) -> Unit) {
+    val tally = routine.tally(slot.course)
+    val figure = tally.skipFigure(routine.minPercent)
+    val later = !started && status == null
+    var open by rememberSaveable(slot.id, slot.course, slot.start) { mutableStateOf(false) }
+    Column(Modifier.clickable(enabled = later, onClickLabel = "Show cancel option") { open = !open }.padding(16.dp), Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.width(64.dp)) {
+                Text(slot.start.asTime(), style = MaterialTheme.typography.titleSmall)
+                Text(slot.end.asTime(), style = MaterialTheme.typography.bodySmall, color = quietText)
+            }
+            Column(Modifier.weight(1f)) {
+                Text(slot.course, style = MaterialTheme.typography.titleMedium)
+                if (slot.room.isNotBlank()) Text(slot.room, style = MaterialTheme.typography.bodySmall, color = quietText)
+                if (status == null && warning != null) Text(warning, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
+            if (status == null) Column(Modifier.width(48.dp).clearAndSetSemantics { contentDescription = tally.verdict(routine.minPercent).text },
+                horizontalAlignment = Alignment.End) {
+                Text(figure, style = MaterialTheme.typography.titleLarge,
+                    color = if (figure == "Go") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                if (figure != "Go") Text(if (figure == "1") "skip left" else "skips left", style = MaterialTheme.typography.labelSmall, color = quietText, maxLines = 1, softWrap = false)
+            }
+        }
+        if (!later) MarkControl(status, onBoard = false, onMark)
+        else if (open) Box(Modifier.padding(start = 80.dp)) { CallOff(quietText) { onMark(Status.CANCELLED) } }
     }
 }
 
 @Composable
 fun AttendanceScreen(routine: Routine, onBaseline: (Baseline) -> Unit, onMinPercent: (Int) -> Unit) {
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    val all = routine.courses.map(routine::tally)
+    val total = Tally(all.sumOf { it.attended }, all.sumOf { it.held })
 
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(contentPadding = screenPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { ScreenTitle("Attendance") }
         item {
-            Text("Minimum attendance: ${routine.minPercent}%", style = MaterialTheme.typography.titleMedium)
-            Slider(
-                routine.minPercent.toFloat(), { onMinPercent((it / 5).roundToInt() * 5) },
-                Modifier.semantics { contentDescription = "Minimum attendance percent" },
-                valueRange = 50f..95f, steps = 8,
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(if (total.held == 0) "–" else "${total.percent}%", Modifier.alignByBaseline(), style = MaterialTheme.typography.displayMedium)
+                Text(if (total.held == 0) "nothing recorded" else "of ${total.held} classes", Modifier.alignByBaseline(),
+                    style = MaterialTheme.typography.bodyLarge, color = quietText)
+            }
         }
-        items(routine.courses) { course ->
-            val tally = routine.tally(course)
-            val verdict = tally.verdict(routine.minPercent)
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), Arrangement.spacedBy(4.dp)) {
-                    Text(course, style = MaterialTheme.typography.titleMedium)
-                    if (tally.held > 0) Text("${tally.percent}%, went to ${tally.attended} of ${tally.held}")
-                    Text(verdict.text,
-                        color = if (verdict.safe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
-                    TextButton({ editing = course }) { Text("Add earlier attendance") }
+        item {
+            Panel {
+                Column(Modifier.padding(16.dp, 16.dp, 16.dp, 8.dp)) {
+                    Row {
+                        Text("College minimum", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                        Text("${routine.minPercent}%", style = MaterialTheme.typography.titleMedium)
+                    }
+                    Slider(
+                        routine.minPercent.toFloat(), { onMinPercent((it / 5).roundToInt() * 5) },
+                        Modifier.semantics { contentDescription = "Minimum attendance percent" },
+                        valueRange = 50f..95f, steps = 8, colors = quietSlider(),
+                    )
+                }
+            }
+        }
+        item { Text("Tap a subject to add attendance from before you used SkipWise", style = MaterialTheme.typography.bodySmall, color = quietText) }
+        item {
+            Panel {
+                routine.courses.forEachIndexed { i, course ->
+                    if (i > 0) Hairline()
+                    val tally = routine.tally(course)
+                    val verdict = tally.verdict(routine.minPercent)
+                    Column(Modifier.clickable(onClickLabel = "Add earlier attendance") { editing = course }.fillMaxWidth().padding(16.dp),
+                        Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Text(course, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                            if (tally.held > 0) Text("${tally.percent}%", style = MaterialTheme.typography.titleMedium)
+                        }
+                        if (tally.held > 0) LimitBar(tally.percent, routine.minPercent)
+                        Text(if (tally.held > 0) "Went to ${tally.attended} of ${tally.held}. ${verdict.text.removePrefix("Go. ")}" else "Add your attendance so far",
+                            style = MaterialTheme.typography.bodySmall, color = if (verdict.safe || tally.held == 0) quietText else MaterialTheme.colorScheme.error)
+                        Register(routine.register(course), MaterialTheme.colorScheme.onSurface)
+                    }
                 }
             }
         }
@@ -231,46 +389,68 @@ private fun NumberField(label: String, value: String, onChange: (String) -> Unit
     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
 )
 
-@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun quietSlider() = SliderDefaults.colors(activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent,
+    inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest)
+
 @Composable
 fun RoutineScreen(slots: List<Slot>, importing: ImportActions, onShare: () -> Unit) {
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    var replacing by rememberSaveable { mutableStateOf(false) }
+    LazyColumn(contentPadding = screenPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { ScreenTitle("Routine", if (slots.size == 1) "1 class a week" else "${slots.size} classes a week") }
         item {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(importing.byHand) { Text("Edit") }
-                OutlinedButton(importing.ics) { Text("Import .ics") }
-                OutlinedButton(importing.photo) { Text("Import photo") }
-                OutlinedButton(onShare) { Text("Share as QR") }
-                OutlinedButton(importing.scan) { Text("Scan QR") }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SideButton("Share", Modifier.weight(1f), onShare)
+                SideButton("Edit", Modifier.weight(1f), importing.byHand)
+                SideButton("Replace", Modifier.weight(1f)) { replacing = true }
             }
         }
-        for (day in weekFromSunday) {
-            val classes = slots.filter { it.day == day }
-            if (classes.isEmpty()) continue
-            item { Text(dayName(day), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleLarge) }
-            items(classes) { SlotRow(it) }
+        dayPanels(slots.withIndex().toList()) { SlotRow(it.value) }
+    }
+    if (replacing) ChoiceDialog("Replace your routine", listOf("Import .ics file", "Photo of the timetable", "Scan a classmate's code"), { replacing = false }) {
+        replacing = false
+        when (it) { 0 -> importing.ics(); 1 -> importing.photo(); else -> importing.scan() }
+    }
+}
+
+private fun LazyListScope.dayPanels(slots: List<IndexedValue<Slot>>, row: @Composable (IndexedValue<Slot>) -> Unit) {
+    for (day in weekFromSunday) {
+        val classes = slots.filter { it.value.day == day }.sortedBy { it.value.start }
+        if (classes.isEmpty()) continue
+        item { SectionTitle(dayName(day)) }
+        item {
+            Panel {
+                classes.forEachIndexed { i, slot ->
+                    if (i > 0) Hairline()
+                    row(slot)
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun SlotRow(slot: Slot, modifier: Modifier = Modifier) = Card(modifier.fillMaxWidth()) {
-    Column(Modifier.padding(12.dp)) {
+private fun SlotRow(slot: Slot, modifier: Modifier = Modifier) = Row(modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.width(64.dp)) {
+        Text(slot.start.asTime(), style = MaterialTheme.typography.titleSmall)
+        Text(slot.end.asTime(), style = MaterialTheme.typography.bodySmall, color = quietText)
+    }
+    Column(Modifier.weight(1f)) {
         Text(slot.course, style = MaterialTheme.typography.titleMedium)
-        Text(slot.hours())
-        val details = listOf(slot.room, slot.teacher).filter { it.isNotBlank() }
-        if (details.isNotEmpty()) Text(details.joinToString("\n"), style = MaterialTheme.typography.bodySmall)
+        for (detail in listOf(slot.room, slot.teacher)) if (detail.isNotBlank())
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = quietText)
     }
 }
 
 @Composable
-private fun CourseDialog(title: String, courses: List<String>, onDismiss: () -> Unit, onPick: (String) -> Unit) = AlertDialog(
+fun ChoiceDialog(title: String, choices: List<String>, onDismiss: () -> Unit, onPick: (Int) -> Unit) = AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text(title) },
+    title = { Text(title, style = MaterialTheme.typography.titleLarge) },
     text = {
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            for (course in courses) TextButton({ onPick(course) }, Modifier.fillMaxWidth()) {
-                Text(course, Modifier.fillMaxWidth())
+            choices.forEachIndexed { i, choice ->
+                Text(choice, Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraSmall).clickable { onPick(i) }.padding(vertical = 14.dp),
+                    style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
             }
         }
     },
@@ -284,22 +464,26 @@ fun PhotosScreen(photos: List<BoardPhoto>, texts: Map<String, String>, courses: 
     var query by rememberSaveable { mutableStateOf("") }
     val found = photos.search(query, texts)
     LazyVerticalGrid(
-        GridCells.Adaptive(104.dp), contentPadding = PaddingValues(16.dp),
+        GridCells.Adaptive(96.dp), contentPadding = screenPadding,
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            Text(if (photos.isEmpty()) "No board photos yet. Take one from the Today tab during class."
-                else "Tap a photo to open it. Hold it to move it to another subject.")
+        fun wide(content: @Composable () -> Unit) = item(span = { GridItemSpan(maxLineSpan) }) { content() }
+        wide {
+            ScreenTitle("Photos", if (photos.isEmpty()) "Take a board photo from Today during class. It's filed under that subject."
+                else "Hold a photo to move it to another subject")
         }
-        if (photos.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-            OutlinedTextField(query, { query = it }, label = { Text("Search the boards") }, singleLine = true)
+        if (photos.isNotEmpty()) wide {
+            OutlinedTextField(query, { query = it }, placeholder = { Text("Search the boards") }, singleLine = true, shape = MaterialTheme.shapes.small)
         }
-        if (photos.isNotEmpty() && found.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-            Text("Nothing found. Handwriting is often misread, so try another word.")
+        if (photos.isNotEmpty() && found.isEmpty()) wide {
+            Text("Nothing found. Handwriting is often misread, so try another word.", Modifier.padding(top = 12.dp), color = quietText)
         }
         for ((album, inAlbum) in found.groupBy { it.album }.toSortedMap()) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                Text("$album (${inAlbum.size})", Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleLarge)
+            wide {
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.weight(1f)) { SectionTitle(album) }
+                    Text("${inAlbum.size}", style = MaterialTheme.typography.bodyMedium, color = quietText)
+                }
             }
             items(inAlbum, key = { it.uri.toString() }) { photo ->
                 Thumbnail(photo, Modifier.combinedClickable(
@@ -309,9 +493,10 @@ fun PhotosScreen(photos: List<BoardPhoto>, texts: Map<String, String>, courses: 
         }
     }
     moving?.let { photo ->
-        CourseDialog("Move to which subject?", courses.filter { albumName(it) != photo.album }, { moving = null }) {
+        val others = courses.filter { albumName(it) != photo.album }
+        ChoiceDialog("Move to which subject?", others, { moving = null }) {
             moving = null
-            onMove(photo, it)
+            onMove(photo, others[it])
         }
     }
 }
@@ -340,25 +525,17 @@ fun ReviewScreen(drafts: List<Slot>, onChange: (List<Slot>) -> Unit, onCancel: (
     BackHandler { leaving = true }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-        Column(Modifier.padding(16.dp)) {
-            Text("Check your routine", style = MaterialTheme.typography.headlineSmall)
-            Text("Tap a class to fix it. Saving replaces your current routine and keeps your attendance.")
-        }
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (day in weekFromSunday) {
-                val classes = drafts.withIndex().filter { it.value.day == day }.sortedBy { it.value.start }
-                if (classes.isEmpty()) continue
-                item { Text(dayName(day), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleLarge) }
-                items(classes) { (index, slot) ->
-                    SlotRow(slot, Modifier.clickable(onClickLabel = "Edit") { editing = index })
-                }
+        LazyColumn(Modifier.weight(1f), contentPadding = screenPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item { ScreenTitle("Check your routine", "Tap a class to fix it. Your attendance is kept.") }
+            dayPanels(drafts.withIndex().toList()) { (index, slot) ->
+                SlotRow(slot, Modifier.clickable(onClickLabel = "Edit") { editing = index })
             }
-            item { TextButton({ editing = -1 }) { Text("Add a class") } }
+            item { SideButton("Add a class", Modifier.fillMaxWidth().padding(top = 8.dp)) { editing = -1 } }
         }
-        Row(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
-            OutlinedButton({ leaving = true }) { Text("Cancel") }
-            Button(onSave, Modifier.weight(1f), enabled = drafts.isNotEmpty()) { Text("Save routine") }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Row(Modifier.padding(20.dp, 12.dp), Arrangement.spacedBy(8.dp)) {
+            SideButton("Cancel") { leaving = true }
+            MainButton("Save routine", Modifier.weight(1f), drafts.isNotEmpty(), onSave)
         }
     }
 

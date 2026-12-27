@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlin.coroutines.resume
@@ -77,7 +78,46 @@ class RoutineViewModel(private val app: Application) : AndroidViewModel(app) {
     var travel by mutableStateOf(app.prefs().getInt("travel", 0))
         private set
 
-    init { viewModelScope.launch { Reminders.schedule(app) } }
+    var update by mutableStateOf(Updates.pending(app))
+        private set
+    var updateProgress by mutableStateOf<Int?>(null) // percent while downloading
+        private set
+    val version = Updates.installed(app)
+
+    init {
+        viewModelScope.launch { Reminders.schedule(app) }
+        Updates.scheduleDaily(app)
+        if (Updates.checkIsDue(app)) checkForUpdate(quietly = true)
+    }
+
+    fun checkForUpdate(quietly: Boolean = false) {
+        viewModelScope.launch {
+            try {
+                update = withContext(Dispatchers.IO) { Updates.check(app) }
+                if (!quietly && update == null) message = "You have the newest version."
+            } catch (e: IOException) {
+                if (!quietly) message = "Couldn't reach GitHub. Check your internet and try again."
+            }
+        }
+    }
+
+    fun installUpdate() {
+        val release = update ?: return
+        if (updateProgress != null) return
+        updateProgress = 0
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val apk = Updates.download(app, release) { percent -> if (percent != updateProgress) updateProgress = percent }
+                    Updates.install(app, apk)
+                }
+            } catch (e: IOException) {
+                message = "The update didn't download. Check your internet and storage, then try again."
+            } finally {
+                updateProgress = null
+            }
+        }
+    }
 
     fun importIcs(uri: Uri) = import("That file has no classes I can read. Pick the .ics file from your college.") {
         val text = app.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() }

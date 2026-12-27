@@ -2,9 +2,9 @@
 
 **Can I skip this class?** SkipWise is a free Android app that answers that for every class on your college routine.
 
-A calendar tells you when class is. SkipWise tells you "You can skip 5 more" or "Go. Skip this and you're at 73%."
+A calendar tells you when class is. SkipWise tells you "5 skips left" or "Go. Skip this and you're at 73%."
 
-[**Download the APK**](https://github.com/Dszae/SkipWise/releases/latest) · Android 8 or newer · No ads, no account, no internet permission
+[**Download the APK**](https://github.com/Dszae/SkipWise/releases/latest) · Android 8 or newer · No ads, no account
 
 <p>
   <img src="docs/today.png" width="24%" alt="Today's classes, each saying whether you can afford to skip it">
@@ -36,6 +36,7 @@ A calendar tells you when class is. SkipWise tells you "You can skip 5 more" or 
 **Set up fast**
 
 - Import your routine from an `.ics` file, a photo of the timetable, or a classmate's QR code.
+- Updates arrive inside the app: it tells you when a new version is ready, and you tap Update.
 
 ## Install
 
@@ -47,7 +48,7 @@ SkipWise is new and has had little testing on real phones. If something breaks, 
 
 ## Privacy
 
-The app has no internet permission, so it can't upload anything itself. Your attendance leaves the phone only if you show someone your Gang bunk code, share a report, or have Android's backup turned on. Board photos sit in your gallery, so your gallery app may back them up.
+There's no account and no tracking. SkipWise goes online only to ask GitHub for a newer version and download it, and it's built so Google's photo reading library can't send usage statistics. Your attendance leaves the phone only if you show someone your Gang bunk code, share a report, or have Android's backup turned on. Board photos sit in your gallery, so your gallery app may back them up.
 
 ## Nepali dates
 
@@ -57,6 +58,7 @@ Some college systems export `.ics` files with Bikram Sambat dates written as if 
 
 - Reading a routine from a photo is rough. Expect to correct some classes.
 - Board search reads printed and neat English writing. Messy handwriting and Nepali text usually won't be found.
+- Version 1.3 and older can't update themselves. Install 1.4 from this page once, and later updates come through the app.
 - Scanning QR codes uses Google Play services, which may need internet the first time.
 - Some phones, Xiaomi among them, stop background apps to save battery, which can delay reminders. Turn off battery saving for SkipWise if that happens.
 
@@ -74,6 +76,10 @@ Written in Kotlin with Jetpack Compose, Room, AlarmManager and ML Kit. The skip 
 ## Help out
 
 Bug reports from real phones help most right now. So do `.ics` files from other colleges that don't import properly; remove teachers' names before posting one. If SkipWise saved you a trip to college, a star helps other students find it.
+
+## Developer
+
+Designed and built by **Dipesh Sapkota**, computer engineering student at IOE Thapathali. [Website](https://www.dipeshsapkota7.com.np/) · [GitHub](https://github.com/Dszae)
 
 ## Licence
 

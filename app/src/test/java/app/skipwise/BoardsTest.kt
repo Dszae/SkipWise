@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -93,7 +94,8 @@ class BoardsTest {
             File(folder, "7-photos.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
         ui.onNodeWithContentDescription(name).performTouchInput { longClick() }
-        ui.onNodeWithText("Microprocessors").performClick()
-        ui.onNodeWithText("Microprocessors (2)").assertExists()
+        ui.onAllNodesWithText("Microprocessors")[1].performClick()
+        ui.onNodeWithText("2").assertExists()
+        ui.onNodeWithText("Theory of Computation").assertDoesNotExist()
     }
 }

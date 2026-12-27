@@ -162,9 +162,9 @@ class PlanScreenTest {
                 PlanScreen(routine, sunday, "Asha", 40, listOf(student("Ram", 1, 40), student("Sita", 20, 20)), PlanActions())
             } }
         }
-        ui.onNodeWithText("Skip Friday, 1 Jan").assertExists()
-        ui.onNodeWithText("3 days off in a row. You'd miss Computer Graphics and Visualization, Microprocessors.").assertExists()
-        ui.onNodeWithText("Sita, code from Sunday, 27 Dec").assertExists()
+        ui.onNodeWithText("Friday, 1 January").assertExists()
+        ui.onNodeWithText("Miss Computer Graphics and Visualization, Microprocessors").assertExists()
+        ui.onNodeWithText("Sita").assertExists()
         val view = ui.activity.window.decorView
         val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         ui.runOnUiThread { view.draw(Canvas(bitmap)) }

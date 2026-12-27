@@ -4,19 +4,14 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -25,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -34,7 +30,9 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private val shortDate = DateTimeFormatter.ofPattern("EEEE, d MMM", Locale.ENGLISH)
+private val shortDate = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
+private val weekday = DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH)
+private val longDate = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLISH)
 
 class PlanActions(
     val setName: (String) -> Unit = {},
@@ -45,74 +43,120 @@ class PlanActions(
     val report: () -> Unit = {},
 )
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PlanScreen(routine: Routine, today: LocalDate, name: String, travel: Int, friends: List<Student>, actions: PlanActions) {
     val me = remember(routine, today) { routine.student("You", today) }
     val holidays = remember(me) { findHolidays(me, today) }
     val gangDays = remember(me, friends) { if (friends.isEmpty()) emptyList() else findGangDays(listOf(me) + friends, today) }
 
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            Section("Find me a holiday") {
-                for (h in holidays) Column {
-                    Text("Skip ${h.date.format(shortDate)}", style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary)
-                    Text((if (h.daysOff > 1) "${h.daysOff} days off in a row. " else "") +
-                        "You'd miss ${h.missed.joinToString(", ") { it.course }}.")
+    LazyColumn(contentPadding = screenPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { ScreenTitle("Plan", "Days off you can afford") }
+        holidays.firstOrNull()?.let { best ->
+            item {
+                BoardPanel {
+                    Text("Best day to skip", style = MaterialTheme.typography.labelLarge, color = Board.quiet)
+                    Text(best.date.format(longDate), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.headlineSmall)
+                    Row(Modifier.padding(top = 16.dp), Arrangement.spacedBy(12.dp)) {
+                        Text("${best.daysOff}", Modifier.alignByBaseline(), style = MaterialTheme.typography.displayLarge, color = Board.gold)
+                        Text(if (best.daysOff == 1) "day off" else "days off in a row", Modifier.alignByBaseline(), style = MaterialTheme.typography.titleLarge)
+                    }
+                    Text(best.cost(), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium, color = Board.quiet)
                 }
-                if (holidays.isEmpty() && me.unknown.isEmpty()) Text("You can't afford a full day off in the next two months. Go to class.")
-                if (holidays.isNotEmpty()) Text("Each one assumes you go to everything before it.", style = MaterialTheme.typography.bodySmall)
-                if (me.unknown.isNotEmpty()) Text(
-                    "Add earlier attendance in the Attendance tab for ${me.unknown.joinToString(", ")}. Days with those classes are left out until then.",
-                    style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        if (holidays.size > 1) item {
+            Panel {
+                holidays.drop(1).forEachIndexed { i, h ->
+                    if (i > 0) Hairline()
+                    DayRow(h.date, if (h.daysOff == 1) "1 day off" else "${h.daysOff} days off in a row", h.cost(), quietText)
+                }
             }
         }
         item {
-            Section("Gang bunk") {
-                Text("Scan your friends' codes to find a day you can all skip. Your code shows them your attendance.")
-                OutlinedTextField(name, { actions.setName(it.take(30)) }, Modifier.fillMaxWidth(), label = { Text("Your name") }, singleLine = true)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(actions.showCode, enabled = name.isNotBlank()) { Text("Show my code") }
-                    OutlinedButton(actions.scan) { Text("Scan a friend") }
+            Text(when {
+                me.unknown.isNotEmpty() -> "Add earlier attendance for ${me.unknown.joinToString(", ")}. Days with those classes are left out until then."
+                holidays.isEmpty() -> "You can't afford a full day off in the next two months. Go to class."
+                else -> "Each day assumes you go to everything before it"
+            }, style = MaterialTheme.typography.bodySmall, color = quietText)
+        }
+
+        item { SectionTitle("Gang bunk") }
+        item {
+            Panel {
+                Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
+                    Text("Scan your friends' codes to find a day you can all skip. Your code shows them your attendance.",
+                        style = MaterialTheme.typography.bodyMedium, color = quietText)
+                    OutlinedTextField(name, { actions.setName(it.take(30)) }, Modifier.fillMaxWidth(), label = { Text("Your name") },
+                        singleLine = true, shape = MaterialTheme.shapes.small)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MainButton("Show my code", Modifier.weight(1f), name.isNotBlank(), actions.showCode)
+                        SideButton("Scan a friend", Modifier.weight(1f), actions.scan)
+                    }
                 }
-                for (day in gangDays) Column {
-                    Text(day.date.format(shortDate), style = MaterialTheme.typography.titleMedium)
-                    Text(if (day.stuck.isEmpty()) "Everyone can skip." else "Can't skip: ${day.stuck.joinToString(", ")}",
-                        color = if (day.stuck.isEmpty()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                for (day in gangDays) {
+                    Hairline()
+                    DayRow(day.date, if (day.stuck.isEmpty()) "Everyone can skip" else "Everyone but ${day.stuck.joinToString(", ")}", null,
+                        if (day.stuck.isEmpty()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
                 }
-                for (friend in friends) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("${friend.name}, code from ${friend.asOf.format(shortDate)}", Modifier.weight(1f))
-                    TextButton({ actions.removeFriend(friend.name) },
-                        Modifier.semantics { contentDescription = "Remove ${friend.name}" }) { Text("Remove") }
+                for (friend in friends) {
+                    Hairline()
+                    Row(Modifier.padding(16.dp, 4.dp, 4.dp, 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(friend.name, style = MaterialTheme.typography.titleSmall)
+                            Text("Code from ${friend.asOf.format(shortDate)}", style = MaterialTheme.typography.bodySmall, color = quietText)
+                        }
+                        TextButton({ actions.removeFriend(friend.name) },
+                            Modifier.semantics { contentDescription = "Remove ${friend.name}" }) { Text("Remove") }
+                    }
                 }
-                if (friends.isNotEmpty()) Text("Scan again now and then. Codes don't update themselves.", style = MaterialTheme.typography.bodySmall)
             }
         }
+        if (friends.isNotEmpty()) item {
+            Text("Codes don't update themselves, so scan again now and then", style = MaterialTheme.typography.bodySmall, color = quietText)
+        }
+
+        item { SectionTitle("Is it worth going?") }
         item {
-            Section("Is it worth going?") {
-                Text(if (travel == 0) "Set your travel time to get a warning on days with more travel than class."
-                    else "Travel each way: $travel minutes")
-                Slider(travel.toFloat(), { actions.setTravel((it / 5).roundToInt() * 5) },
-                    Modifier.semantics { contentDescription = "Travel minutes each way" }, valueRange = 0f..120f, steps = 23)
+            Panel {
+                Column(Modifier.padding(16.dp, 16.dp, 16.dp, 8.dp)) {
+                    Row {
+                        Text("Travel each way", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                        Text(if (travel == 0) "Not set" else "$travel min", style = MaterialTheme.typography.titleMedium)
+                    }
+                    Slider(travel.toFloat(), { actions.setTravel((it / 5).roundToInt() * 5) },
+                        Modifier.semantics { contentDescription = "Travel minutes each way" }, valueRange = 0f..120f, steps = 23, colors = quietSlider())
+                    Text("Today warns you when a day has more travel than class", Modifier.padding(bottom = 8.dp),
+                        style = MaterialTheme.typography.bodySmall, color = quietText)
+                }
             }
         }
+
+        item { SectionTitle("Damage report") }
         item {
-            Section("Damage report") {
-                Text("Your week as a picture you can share.")
-                Button(actions.report) { Text("Make this week's report") }
+            Panel {
+                Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
+                    Text("Your week as a picture for your story", style = MaterialTheme.typography.bodyMedium, color = quietText)
+                    SideButton("Make this week's report", Modifier.fillMaxWidth(), actions.report)
+                }
             }
         }
     }
 }
 
+private fun Holiday.cost() = "Miss " + missed.joinToString(", ") { it.course }
+
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) = Card(Modifier.fillMaxWidth()) {
-    Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
-        Text(title, style = MaterialTheme.typography.titleLarge)
-        content()
+private fun DayRow(date: LocalDate, title: String, note: String?, titleColor: Color) =
+    Row(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.width(64.dp)) {
+            Text(date.format(weekday), style = MaterialTheme.typography.titleSmall)
+            Text(date.format(shortDate), style = MaterialTheme.typography.bodySmall, color = quietText)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = if (note == null) titleColor else MaterialTheme.colorScheme.onSurface)
+            if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = titleColor)
+        }
     }
-}
 
 @Composable
 fun PictureDialog(picture: Bitmap, description: String, note: String?, onShare: (() -> Unit)?, onDismiss: () -> Unit) = AlertDialog(
