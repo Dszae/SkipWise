@@ -1,0 +1,4 @@
+<resources>
+    <style name="Theme.SkipWise" parent="android:Theme.Material.Light.NoActionBar" />
+    <color name="brand">#1F4D3A</color>
+</resources>

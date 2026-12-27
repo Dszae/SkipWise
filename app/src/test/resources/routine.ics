@@ -1,0 +1,176 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Intelligent Class Routine Management System/Class Routine//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:pub-bct-2082-ab-Friday-3-1@schedule-hub
+DTSTAMP:20261227T012325Z
+DTSTART;TZID=Asia/Katmandu:20830819T113000
+DTEND;TZID=Asia/Katmandu:20830819T130000
+RRULE:FREQ=WEEKLY;COUNT=16
+SUMMARY:Computer Graphics and Visualization - Lecture Room [E-305] - Dr. Asha Sharma
+LOCATION:Lecture Room [E-305]
+DESCRIPTION:Faculty: Bachelor of Computer Engineering\nSection: AB\nBatch: 2082\nSubject: Computer Graphics and Visualization\nTeachers: Dr. Asha Sharma\nType: TH
+END:VEVENT
+BEGIN:VEVENT
+UID:pub-bct-2082-ab-Friday-6-2@schedule-hub
+DTSTAMP:20261227T012325Z
+DTSTART;TZID=Asia/Katmandu:20830819T134500
+DTEND;TZID=Asia/Katmandu:20830819T151500
+RRULE:FREQ=WEEKLY;COUNT=16
+SUMMARY:Microprocessors - Lecture Room [E-305] - Kiran Thapa
+LOCATION:Lecture Room [E-305]
+DESCRIPTION:Faculty: Bachelor of Computer Engineering\nSection: AB\nBatch: 2082\nSubject: Microprocessors\nTeachers: Kiran Thapa\nType: TH
+END:VEVENT
+BEGIN:VEVENT
+UID:pub-bct-2082-ab-Monday-0-3@schedule-hub
+DTSTAMP:20261227T012325Z
+DTSTART;TZID=Asia/Katmandu:20830815T091500
+DTEND;TZID=Asia/Katmandu:20830815T113000
+RRULE:FREQ=WEEKLY;COUNT=16
+SUMMARY:Computer Graphics and Visualization - Computer Lab #4 [D-105] - Group A - Dr. Asha Sharma\, Bikash Rai
+LOCATION:Computer Lab #4 [D-105]
+DESCRIPTION:Faculty: Bachelor of Computer Engineering\nSection: AB\nBatch: 2082\nSubject: Computer Graphics and Visualization\nTeachers: Dr. Asha Sharma\, Bikash Rai\nType: PR
+END:VEVENT
+BEGIN:VEVENT
+UID:pub-bct-2082-ab-Monday-3-5@schedule-hub
+DTSTAMP:20261227T012325Z
+DTSTART;TZID=Asia/Katmandu:20830815T113000
+DTEND;TZID=Asia/Katmandu:20830815T130000
+RRULE:FREQ=WEEKLY;COUNT=16
+SUMMARY:Theory of Computation - Lecture Room [E-305] - Nabin Karki
+LOCATION:Lecture Room [E-305]
+DESCRIPTION:Faculty: Bachelor of Computer Engineering\nSection: AB\nBatch: 2082\nSubject: Theory of Computation\nTeachers: Nabin Karki\nType: TH
+END:VEVENT
+BEGIN:VEVENT
+UID:pub-bct-2082-ab-Monday-5-6@schedule-hub
+DTSTAMP:20261227T012325Z
+DTSTART;TZID=Asia/Katmandu:20830815T130000
+DTEND;TZID=Asia/Katmandu:20830815T134500
+RRULE:FREQ=WEEKLY;COUNT=16
+SUMMARY:Engineering Mathematics III - Lecture Room [E-305] - Puja Gurung
+LOCATION:Lecture Room [E-305]
+DESCRIPTION:Faculty: Bachelor of Computer Engineering\nSection: AB\nBatch: 2082\nSubject: Engineering Mathematics III\nTeachers: Puja Gurung\nType: TH
+END:VEVENT
+BEGIN:VEVENT
+UID:pub-bct-2082-ab-Monday-6-7@schedule-hub
+DTSTAMP:20261227T012325Z
+DTSTART;TZID=Asia/Katmandu:20830815T134500
+DTEND;TZID=Asia/Katmandu:20830815T143000
+RRULE:FREQ=WEEKLY;COUNT=16
+SUMMARY:Communication English - Lecture Room [E-305] - Group A - Sita Tamang
+LOCATION:Lecture Room [E-305]
+DESCRIPTION:Faculty: Bachelor of Computer Engineering\nSection: AB\nBatch: 2082\nSubject: Communication English\nTeachers: Sita Tamang\nType: PR
+END:VEVENT
+BEGIN:VEVENT
+UID:pub-bct-2082-ab-Monday-7-8@schedule-hub
+DTSTAMP:20261227T012325Z
+DTSTART;TZID=Asia/Katmandu:20830815T143000
+DTEND;TZID=Asia/Katmandu:20830815T151500
+RRULE:FREQ=WEEKLY;COUNT=16
+SUMMARY:Communication English - Lecture Room [E-305] - Sita Tamang
+LOCATION:Lecture Room [E-305]
+DESCRIPTION:Faculty: Bachelor of Computer Engineering\nSection: AB\nBatch: 2082\nSubject: Communication English\nTeachers: Sita Tamang\nType: TH
+END:VEVENT
+BEGIN:VEVENT
+UID:pub-bct-2082-ab-Thursday-0-9@schedule-hub
+DTSTAMP:20261227T012325Z
+DTSTART;TZID=Asia/Katmandu:20830818T091500
+DTEND;TZID=Asia/Katmandu:20830818T104500
+RRULE:FREQ=WEEKLY;COUNT=16
+SUMMARY:Engineering Mathematics III - Lecture Room [E-305] - Hari Lama
+LOCATION:Lecture Room [E-305]
+DESCRIPTION:Faculty: Bachelor of Computer Engineering\nSection: AB\nBatch: 2082\nSubject: Engineering Mathematics III\nTeachers: Hari Lama\nType: TH
+END:VEVENT
+BEGIN:VEVENT
+UID:pub-bct-2082-ab-Thursday-3-10@schedule-hub
+DTSTAMP:20261227T012325Z
+DTSTART;TZID=Asia/Katmandu:20830818T113000
+DTEND;TZID=Asia/Katmandu:20830818T130000
+RRULE:FREQ=WEEKLY;COUNT=16
+SUMMARY:Microprocessors - Lecture Room [E-305] - Kiran Thapa
+LOCATION:Lecture Room [E-305]
+DESCRIPTION:Faculty: Bachelor of Computer Engineering\nSection: AB\nBatch: 2082\nSubject: Microprocessors\nTeachers: Kiran Thapa\nType: TH
+END:VEVENT
+BEGIN:VEVENT
+UID:pub-bct-2082-ab-Thursday-5-11@schedule-hub
+DTSTAMP:20261227T012325Z
+DTSTART;TZID=Asia/Katmandu:20830818T130000
+DTEND;TZID=Asia/Katmandu:20830818T143000
+RRULE:FREQ=WEEKLY;COUNT=16
+SUMMARY:Computer Graphics and Visualization - Lecture Room [E-305] - Dr. Asha Sharma
+LOCATION:Lecture Room [E-305]
+DESCRIPTION:Faculty: Bachelor of Computer Engineering\nSection: AB\nBatch: 2082\nSubject: Computer Graphics and Visualization\nTeachers: Dr. Asha Sharma\nType: TH
+END:VEVENT
+BEGIN:VEVENT
+UID:pub-bct-2082-ab-Thursday-7-12@schedule-hub
+DTSTAMP:20261227T012325Z
+DTSTART;TZID=Asia/Katmandu:20830818T143000
+DTEND;TZID=Asia/Katmandu:20830818T160000
+RRULE:FREQ=WEEKLY;COUNT=16
+SUMMARY:Theory of Computation - Lecture Room [E-305] - Nabin Karki
+LOCATION:Lecture Room [E-305]
+DESCRIPTION:Faculty: Bachelor of Computer Engineering\nSection: AB\nBatch: 2082\nSubject: Theory of Computation\nTeachers: Nabin Karki\nType: TH
+END:VEVENT
+BEGIN:VEVENT
+UID:pub-bct-2082-ab-Tuesday-0-13@schedule-hub
+DTSTAMP:20261227T012325Z
+DTSTART;TZID=Asia/Katmandu:20830816T091500
+DTEND;TZID=Asia/Katmandu:20830816T113000
+RRULE:FREQ=WEEKLY;COUNT=16
+SUMMARY:Microprocessors - Electronics Lab #1 [D-108] - Group A - Kiran Thapa\, Ramesh Magar
+LOCATION:Electronics Lab #1 [D-108]
+DESCRIPTION:Faculty: Bachelor of Computer Engineering\nSection: AB\nBatch: 2082\nSubject: Microprocessors\nTeachers: Kiran Thapa\, Ramesh Magar\nType: PR
+END:VEVENT
+BEGIN:VEVENT
+UID:pub-bct-2082-ab-Tuesday-3-15@schedule-hub
+DTSTAMP:20261227T012325Z
+DTSTART;TZID=Asia/Katmandu:20830816T113000
+DTEND;TZID=Asia/Katmandu:20830816T130000
+RRULE:FREQ=WEEKLY;COUNT=16
+SUMMARY:Foundation of Data Science - Lecture Room [E-305] - Maya Limbu
+LOCATION:Lecture Room [E-305]
+DESCRIPTION:Faculty: Bachelor of Computer Engineering\nSection: AB\nBatch: 2082\nSubject: Foundation of Data Science\nTeachers: Maya Limbu\nType: TH
+END:VEVENT
+BEGIN:VEVENT
+UID:pub-bct-2082-ab-Tuesday-6-16@schedule-hub
+DTSTAMP:20261227T012325Z
+DTSTART;TZID=Asia/Katmandu:20830816T134500
+DTEND;TZID=Asia/Katmandu:20830816T151500
+RRULE:FREQ=WEEKLY;COUNT=16
+SUMMARY:Engineering Mathematics III - Lecture Room [E-305] - Puja Gurung
+LOCATION:Lecture Room [E-305]
+DESCRIPTION:Faculty: Bachelor of Computer Engineering\nSection: AB\nBatch: 2082\nSubject: Engineering Mathematics III\nTeachers: Puja Gurung\nType: TH
+END:VEVENT
+BEGIN:VEVENT
+UID:pub-bct-2082-ab-Wednesday-0-17@schedule-hub
+DTSTAMP:20261227T012325Z
+DTSTART;TZID=Asia/Katmandu:20830817T091500
+DTEND;TZID=Asia/Katmandu:20830817T113000
+RRULE:FREQ=WEEKLY;COUNT=16
+SUMMARY:Foundation of Data Science - Computer Lab #4 [D-105] - Group A - Maya Limbu\, Bikash Rai
+LOCATION:Computer Lab #4 [D-105]
+DESCRIPTION:Faculty: Bachelor of Computer Engineering\nSection: AB\nBatch: 2082\nSubject: Foundation of Data Science\nTeachers: Maya Limbu\, Bikash Rai\nType: PR
+END:VEVENT
+BEGIN:VEVENT
+UID:pub-bct-2082-ab-Wednesday-3-18@schedule-hub
+DTSTAMP:20261227T012325Z
+DTSTART;TZID=Asia/Katmandu:20830817T113000
+DTEND;TZID=Asia/Katmandu:20830817T130000
+RRULE:FREQ=WEEKLY;COUNT=16
+SUMMARY:Foundation of Data Science - Lecture Room [E-305] - Maya Limbu
+LOCATION:Lecture Room [E-305]
+DESCRIPTION:Faculty: Bachelor of Computer Engineering\nSection: AB\nBatch: 2082\nSubject: Foundation of Data Science\nTeachers: Maya Limbu\nType: TH
+END:VEVENT
+BEGIN:VEVENT
+UID:pub-bct-2082-ab-Wednesday-6-20@schedule-hub
+DTSTAMP:20261227T012325Z
+DTSTART;TZID=Asia/Katmandu:20830817T134500
+DTEND;TZID=Asia/Katmandu:20830817T151500
+RRULE:FREQ=WEEKLY;COUNT=16
+SUMMARY:Communication English - Lecture Room [E-305] - Sita Tamang
+LOCATION:Lecture Room [E-305]
+DESCRIPTION:Faculty: Bachelor of Computer Engineering\nSection: AB\nBatch: 2082\nSubject: Communication English\nTeachers: Sita Tamang\nType: TH
+END:VEVENT
+END:VCALENDAR
