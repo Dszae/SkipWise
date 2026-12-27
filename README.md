@@ -1,37 +1,64 @@
 # SkipWise
 
-An Android app that tells you whether you can afford to skip a class.
+**Can I skip this class?** SkipWise is a free Android app that answers that for every class on your college routine.
 
-You import your college routine once. For every class, SkipWise works out your attendance and gives a straight answer: "You can skip 5 more" or "Go. Skip this and you're at 73%."
+A calendar tells you when class is. SkipWise tells you "You can skip 5 more" or "Go. Skip this and you're at 73%."
+
+[**Download the APK**](https://github.com/Dszae/SkipWise/releases/latest) · Android 8 or newer · No ads, no account, no internet permission
 
 <p>
-  <img src="docs/today.png" width="260" alt="Today's classes, each with an answer about skipping">
-  <img src="docs/attendance.png" width="260" alt="Attendance percentage for each subject">
+  <img src="docs/today.png" width="24%" alt="Today's classes, each saying whether you can afford to skip it">
+  <img src="docs/plan.png" width="24%" alt="Suggested days to skip, and days a group of friends can all skip">
+  <img src="docs/attendance.png" width="24%" alt="Attendance percentage for each subject">
+  <img src="docs/report.png" width="24%" alt="A weekly damage report showing 81% attendance and four skipped classes">
 </p>
 
-## Download
+## Features
 
-Get `SkipWise.apk` from the [latest release](../../releases/latest) and open it on your phone. It needs Android 8 or newer. Android will ask you to allow installs from your browser or file manager, because the app isn't on the Play Store.
+**Plan your bunks**
 
-## What it does
+- **Find me a holiday.** Finds the most days off in a row for the fewest missed classes, without dropping below your limit.
+- **Gang bunk.** Scan your friends' QR codes and get a day you can all skip. It names whoever can't.
+- **Is it worth going?** Warns you when a day has at least as much travel as class.
+- **Damage report.** Turns your week into a picture for your story, with a rude comment.
 
-- Imports a routine from an `.ics` file or a photo, or lets you type it in. You check everything before it's saved.
-- Reminds you 15 minutes before class, with the answer. When class ends it asks if you went, and you can reply from the notification.
-- Counts theory and practical separately. Cancelled classes and holidays don't count.
-- Files board photos under the class you're in, as albums in your phone's gallery (Android 10 or newer).
+**Stay above the limit**
 
-- Finds the best days to skip: the most days off in a row for the fewest classes, without dropping below your limit.
-- Finds a day your whole group can skip, from QR codes you scan off each other's phones. It names whoever can't.
-- Warns you when a day has more travel than class, or when a class is often cancelled.
-- Searches the text on your board photos.
-- Makes a weekly "damage report" picture to share.
-- Shares your routine with classmates as a QR code.
+- **An answer for every class**, based on your college's minimum attendance. Theory and practical are counted separately, and cancelled classes don't count.
+- **Reminders** 15 minutes before class, with the answer. When class ends it asks if you went, and you can reply from the notification.
+- **Cancellation warnings** for classes that often don't happen: "Cancelled 4 of the last 6 Fridays. Check before you leave home."
 
-SkipWise has no internet permission. Your college's own attendance record is still the one that counts.
+**Keep the notes**
+
+- **Board photos** go into an album for the class you're in, in your phone's own gallery (Android 10 or newer).
+- **Board search** finds a photo by the words written on it.
+
+**Set up fast**
+
+- Import your routine from an `.ics` file, a photo of the timetable, or a classmate's QR code.
+
+## Install
+
+1. Open the [latest release](https://github.com/Dszae/SkipWise/releases/latest) on your phone and tap `SkipWise.apk`.
+2. Open the file. Android will ask you to allow installs from your browser, because the app isn't on the Play Store.
+3. Import your routine, set your college's minimum attendance, and add the attendance you already have.
+
+SkipWise is new and has had little testing on real phones. If something breaks, please [open an issue](https://github.com/Dszae/SkipWise/issues) with your phone model and a screenshot. Your college's own attendance record is still the one that counts.
+
+## Privacy
+
+The app has no internet permission, so it can't upload anything itself. Your attendance leaves the phone only if you show someone your Gang bunk code, share a report, or have Android's backup turned on. Board photos sit in your gallery, so your gallery app may back them up.
 
 ## Nepali dates
 
 Some college systems export `.ics` files with Bikram Sambat dates written as if they were English ones, which puts classes in the year 2083 AD. SkipWise converts these. If the file names a weekday, that wins over the date. Month lengths cover 2082 to 2085 BS and come from [medic/bikram-sambat](https://github.com/medic/bikram-sambat).
+
+## Known limits
+
+- Reading a routine from a photo is rough. Expect to correct some classes.
+- Board search reads printed and neat English writing. Messy handwriting and Nepali text usually won't be found.
+- Scanning QR codes uses Google Play services, which may need internet the first time.
+- Some phones, Xiaomi among them, stop background apps to save battery, which can delay reminders. Turn off battery saving for SkipWise if that happens.
 
 ## Build it
 
@@ -42,11 +69,8 @@ You need JDK 17 and the Android SDK (API 35). Android Studio sets both up for yo
 ./gradlew :app:testDebugUnitTest
 ```
 
-Written in Kotlin with Jetpack Compose, Room, AlarmManager and ML Kit text recognition.
+Written in Kotlin with Jetpack Compose, Room, AlarmManager and ML Kit. The skip calculations are in [Bunk.kt](app/src/main/java/app/skipwise/Bunk.kt) and [Plan.kt](app/src/main/java/app/skipwise/Plan.kt).
 
-## Known limits
+## Help out
 
-- Reading a routine from a photo is rough. Expect to correct some classes.
-- Board search reads printed and neat English writing. Messy handwriting and Nepali text usually won't be found.
-- Scanning QR codes uses Google Play services, which may need internet the first time.
-- Some phones, Xiaomi among them, stop background apps to save battery, which can delay reminders. Turn off battery saving for SkipWise if that happens.
+Bug reports from real phones help most right now. So do `.ics` files from other colleges that don't import properly; remove teachers' names before posting one. If SkipWise saved you a trip to college, a star helps other students find it.
