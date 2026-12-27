@@ -74,3 +74,7 @@ Written in Kotlin with Jetpack Compose, Room, AlarmManager and ML Kit. The skip 
 ## Help out
 
 Bug reports from real phones help most right now. So do `.ics` files from other colleges that don't import properly; remove teachers' names before posting one. If SkipWise saved you a trip to college, a star helps other students find it.
+
+## Licence
+
+[MIT](LICENSE). Use it, change it and share it, as long as you keep the copyright notice.
