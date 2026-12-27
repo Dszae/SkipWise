@@ -220,6 +220,36 @@ class RoutineViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun deletePhoto(photo: BoardPhoto) {
+        viewModelScope.launch {
+            val deleted = withContext(Dispatchers.IO) { runCatching { boards!!.delete(photo) }.isSuccess }
+            if (deleted) app.getSharedPreferences("boardText", Context.MODE_PRIVATE).edit { remove(photo.name) }
+            else message = "SkipWise couldn't delete that photo. Try deleting it in your gallery."
+            loadPhotos()
+        }
+    }
+
+    var sending by mutableStateOf(false)
+        private set
+
+    fun report(text: String, email: String, onSent: () -> Unit) {
+        if (sending) return
+        sending = true
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) { sendReport(text, email, version) }
+                onSent()
+                message = "Your report is sent. Thank you."
+            } catch (e: TooManyReports) {
+                message = "Too many reports from this network. Try again in 10 minutes."
+            } catch (e: IOException) {
+                message = "Your report wasn't sent. Check your internet and try again."
+            } finally {
+                sending = false
+            }
+        }
+    }
+
     private fun readFriends() = friendCodes.all.values.mapNotNull { ShareCode.read(it.toString()) }.sortedBy { it.name }
 
     /** A code with attendance adds a friend. One without is a routine to import. */

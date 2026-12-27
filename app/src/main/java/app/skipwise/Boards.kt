@@ -58,6 +58,8 @@ class Boards(context: Context) {
             MediaStore.Images.Media.RELATIVE_PATH to ROOT + albumName(course)), null, null)
     }
 
+    fun delete(photo: BoardPhoto) = resolver.delete(photo.uri, null, null)
+
     /** Newest first. */
     fun all(): List<BoardPhoto> {
         val columns = arrayOf(MediaStore.Images.Media._ID, MediaStore.Images.Media.RELATIVE_PATH,

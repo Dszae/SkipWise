@@ -459,7 +459,8 @@ fun ChoiceDialog(title: String, choices: List<String>, onDismiss: () -> Unit, on
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun PhotosScreen(photos: List<BoardPhoto>, texts: Map<String, String>, courses: List<String>, onOpen: (BoardPhoto) -> Unit, onMove: (BoardPhoto, String) -> Unit) {
+fun PhotosScreen(photos: List<BoardPhoto>, texts: Map<String, String>, courses: List<String>, onOpen: (BoardPhoto) -> Unit, onDelete: (BoardPhoto) -> Unit, onMove: (BoardPhoto, String) -> Unit) {
+    var deleting by remember { mutableStateOf<BoardPhoto?>(null) }
     var moving by remember { mutableStateOf<BoardPhoto?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     val found = photos.search(query, texts)
@@ -470,7 +471,7 @@ fun PhotosScreen(photos: List<BoardPhoto>, texts: Map<String, String>, courses: 
         fun wide(content: @Composable () -> Unit) = item(span = { GridItemSpan(maxLineSpan) }) { content() }
         wide {
             ScreenTitle("Photos", if (photos.isEmpty()) "Take a board photo from Today during class. It's filed under that subject."
-                else "Hold a photo to move it to another subject")
+                else "Hold a photo to delete or move it")
         }
         if (photos.isNotEmpty()) wide {
             OutlinedTextField(query, { query = it }, placeholder = { Text("Search the boards") }, singleLine = true, shape = MaterialTheme.shapes.small)
@@ -487,17 +488,26 @@ fun PhotosScreen(photos: List<BoardPhoto>, texts: Map<String, String>, courses: 
             }
             items(inAlbum, key = { it.uri.toString() }) { photo ->
                 Thumbnail(photo, Modifier.combinedClickable(
-                    onClickLabel = "Open", onLongClickLabel = "Move to another subject",
+                    onClickLabel = "Open", onLongClickLabel = "Delete or move",
                     onLongClick = { moving = photo }, onClick = { onOpen(photo) }))
             }
         }
     }
     moving?.let { photo ->
         val others = courses.filter { albumName(it) != photo.album }
-        ChoiceDialog("Move to which subject?", others, { moving = null }) {
+        ChoiceDialog("Board photo", listOf("Delete photo") + others.map { "Move to $it" }, { moving = null }) {
             moving = null
-            onMove(photo, others[it])
+            if (it == 0) deleting = photo else onMove(photo, others[it - 1])
         }
+    }
+    deleting?.let { photo ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text("Delete this photo?", style = MaterialTheme.typography.titleLarge) },
+            text = { Text("It's deleted from your gallery too. You can't undo this.") },
+            confirmButton = { TextButton({ deleting = null; onDelete(photo) }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton({ deleting = null }) { Text("Cancel") } },
+        )
     }
 }
 

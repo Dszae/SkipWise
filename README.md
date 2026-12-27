@@ -48,7 +48,7 @@ SkipWise is new and has had little testing on real phones. If something breaks, 
 
 ## Privacy
 
-There's no account and no tracking. SkipWise goes online only to ask GitHub for a newer version and download it, and it's built so Google's photo reading library can't send usage statistics. Your attendance leaves the phone only if you show someone your Gang bunk code, share a report, or have Android's backup turned on. Board photos sit in your gallery, so your gallery app may back them up.
+There's no account and no tracking. SkipWise goes online only to get updates from GitHub, and to send a problem report through the developer's website when you write one, and it's built so Google's photo reading library can't send usage statistics. Your attendance leaves the phone only if you show someone your Gang bunk code, share a report, or have Android's backup turned on. Board photos sit in your gallery, so your gallery app may back them up.
 
 ## Nepali dates
 

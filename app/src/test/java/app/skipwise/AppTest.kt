@@ -8,6 +8,8 @@ import android.app.AlarmManager
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -86,15 +88,15 @@ class AppTest {
         ui.onNodeWithText("Dipesh Sapkota").assertExists()
         shot("11-about")
         ui.onNodeWithText("What's new").performScrollTo().performClick()
-        ui.onNodeWithText("1.5").assertExists()
+        ui.onNodeWithText("1.6").assertExists()
         shot("12-news")
         ui.onNodeWithContentDescription("Back").performClick()
         ui.onNodeWithText("Report a problem").performScrollTo().performClick()
         ui.onNodeWithContentDescription("Your report").performTextInput("Tapped Went & it closed")
         shot("13-report")
-        ui.onNodeWithText("Continue in email").performClick()
-        val mail = shadowOf(ui.activity).nextStartedActivity.data.toString()
-        assertTrue(mail, mail.startsWith("mailto:contact@dipeshsapkota7.com.np?subject=") && "Went%20%26%20it" in mail)
+        ui.onNodeWithText("Send report").assertIsEnabled()
+        ui.onNodeWithText("Your email, if you'd like a reply").performTextInput("not an address")
+        ui.onNodeWithText("Send report").assertIsNotEnabled()
         ui.onNodeWithContentDescription("Back").performClick()
         ui.onNodeWithContentDescription("Back").performClick()
 

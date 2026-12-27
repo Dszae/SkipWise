@@ -146,7 +146,7 @@ fun App(vm: RoutineViewModel) {
             },
         )
         routine.slots.isEmpty() -> WelcomeScreen(importing)
-        about -> AboutScreen(vm.version, vm.update != null, { about = false }, { vm.checkForUpdate() }, { sendReport(context, vm.version, it) }) {
+        about -> AboutScreen(vm.version, vm.update != null, { about = false }, { vm.checkForUpdate() }, vm.sending, vm::report) {
             try {
                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it)))
             } catch (e: ActivityNotFoundException) {
@@ -179,7 +179,7 @@ fun App(vm: RoutineViewModel) {
                     Screen.Photos -> {
                         // On every return, since photos can be deleted in the gallery
                         LifecycleResumeEffect(Unit) { vm.loadPhotos(); onPauseOrDispose {} }
-                        PhotosScreen(vm.photos, vm.boardTexts, routine.courses, openPhoto, vm::movePhoto)
+                        PhotosScreen(vm.photos, vm.boardTexts, routine.courses, openPhoto, vm::deletePhoto, vm::movePhoto)
                     }
                 }
             }

@@ -14,7 +14,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -77,7 +76,8 @@ class BoardsTest {
         ui.setContent {
             SkipWiseTheme {
                 Surface {
-                    PhotosScreen(photos.value, emptyMap(), listOf("Microprocessors", "Theory of Computation"), { opened += it }) { photo, to ->
+                    PhotosScreen(photos.value, emptyMap(), listOf("Microprocessors", "Theory of Computation"), { opened += it },
+                        { boards.delete(it); photos.value = boards.all() }) { photo, to ->
                         boards.move(photo, to)
                         photos.value = boards.all()
                     }
@@ -94,8 +94,18 @@ class BoardsTest {
             File(folder, "7-photos.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
         ui.onNodeWithContentDescription(name).performTouchInput { longClick() }
-        ui.onAllNodesWithText("Microprocessors")[1].performClick()
+        ui.onNodeWithText("Move to Microprocessors").performClick()
         ui.onNodeWithText("2").assertExists()
         ui.onNodeWithText("Theory of Computation").assertDoesNotExist()
+
+        ui.onNodeWithContentDescription(name).performTouchInput { longClick() }
+        ui.onNodeWithText("Delete photo").performClick()
+        ui.onNodeWithText("Cancel").performClick()
+        assertEquals(2, boards.all().size)
+        ui.onNodeWithContentDescription(name).performTouchInput { longClick() }
+        ui.onNodeWithText("Delete photo").performClick()
+        ui.onNodeWithText("Delete").performClick()
+        ui.onNodeWithContentDescription(name).assertDoesNotExist()
+        assertEquals(listOf("Microprocessors 2026-12-28 11.45.00.jpg"), boards.all().map { it.name })
     }
 }
