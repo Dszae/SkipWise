@@ -38,6 +38,9 @@ import androidx.compose.ui.unit.dp
 private const val REPO = "https://github.com/Dszae/SkipWise"
 
 private val news = listOf(
+    "1.9" to listOf(
+        "A proper release build, signed with SkipWise's own key",
+    ),
     "1.8" to listOf(
         "A small release to test updating from inside the app. Nothing else has changed",
     ),

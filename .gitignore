@@ -4,3 +4,5 @@ build/
 .kotlin/
 .idea/
 *.apk
+*.jks
+*.keystore
