@@ -71,12 +71,13 @@ object Reminders {
             if (nudge.at != at) continue
             val slot = nudge.slot
             if (marks.any { it.course == slot.course && it.date == nudge.date.toEpochDay() && it.start == slot.start }) continue
-            show(context, nudge, tally(slot.course, marks, baselines).verdict(context.minPercent()))
+            show(context, nudge, tally(slot.course, marks, baselines).verdict(context.minPercent()),
+                cancelWarning(slot, marks, nudge.date))
         }
         schedule(context, at)
     }
 
-    private fun show(context: Context, nudge: Nudge, verdict: Verdict) {
+    private fun show(context: Context, nudge: Nudge, verdict: Verdict, warning: String?) {
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(
                 context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val manager = context.getSystemService(NotificationManager::class.java)
@@ -94,8 +95,9 @@ object Reminders {
             builder.setContentTitle("Did you go to ${slot.course}?")
             for (status in Status.entries) builder.addAction(0, status.label, markIntent(context, nudge, status, id))
         } else {
+            val text = listOfNotNull(verdict.text, warning, slot.room.ifBlank { null }).joinToString(" ")
             builder.setContentTitle("${slot.course} at ${slot.start.asTime()}")
-                .setContentText(listOf(verdict.text, slot.room).filter { it.isNotBlank() }.joinToString(" "))
+                .setContentText(text).setStyle(NotificationCompat.BigTextStyle().bigText(text))
         }
         manager.notify(id, builder.build())
     }

@@ -76,7 +76,7 @@ class BoardsTest {
         ui.setContent {
             SkipWiseTheme {
                 Surface {
-                    PhotosScreen(photos.value, listOf("Microprocessors", "Theory of Computation"), { opened += it }) { photo, to ->
+                    PhotosScreen(photos.value, emptyMap(), listOf("Microprocessors", "Theory of Computation"), { opened += it }) { photo, to ->
                         boards.move(photo, to)
                         photos.value = boards.all()
                     }

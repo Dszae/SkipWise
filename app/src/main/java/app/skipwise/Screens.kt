@@ -69,7 +69,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-class ImportActions(val ics: () -> Unit, val photo: () -> Unit, val byHand: () -> Unit)
+class ImportActions(val ics: () -> Unit, val photo: () -> Unit, val byHand: () -> Unit, val scan: () -> Unit)
 
 val Status.label get() = when (this) {
     Status.WENT -> "Went"
@@ -78,7 +78,7 @@ val Status.label get() = when (this) {
 }
 
 private val weekFromSunday = listOf(7, 1, 2, 3, 4, 5, 6)
-private fun dayName(day: Int, style: TextStyle = TextStyle.FULL) = DayOfWeek.of(day).getDisplayName(style, Locale.ENGLISH)
+fun dayName(day: Int, style: TextStyle = TextStyle.FULL) = DayOfWeek.of(day).getDisplayName(style, Locale.ENGLISH)
 private val dateFormat = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLISH)
 
 fun Int.asTime(): String = "%d:%02d %s".format(Locale.ENGLISH, (this / 60 + 11) % 12 + 1, this % 60, if (this < 720) "am" else "pm")
@@ -94,6 +94,7 @@ fun WelcomeScreen(importing: ImportActions) = Column(
         Modifier.padding(bottom = 12.dp), style = MaterialTheme.typography.bodyLarge)
     Button(importing.ics, Modifier.fillMaxWidth()) { Text("Import .ics file") }
     OutlinedButton(importing.photo, Modifier.fillMaxWidth()) { Text("Import a photo") }
+    OutlinedButton(importing.scan, Modifier.fillMaxWidth()) { Text("Scan a classmate's code") }
     TextButton(importing.byHand, Modifier.fillMaxWidth()) { Text("Type it in") }
 }
 
@@ -103,6 +104,7 @@ fun TodayScreen(
     now: LocalDateTime,
     onMark: (List<Slot>, LocalDate, Status?) -> Unit,
     onPhoto: ((String) -> Unit)?, // null when this phone can't save board photos
+    travel: Int = 0,
 ) {
     var choosing by rememberSaveable { mutableStateOf(false) }
     var offset by rememberSaveable { mutableLongStateOf(0) }
@@ -124,9 +126,14 @@ fun TodayScreen(
                 }
             }
         }
+        // Too late to be useful once the day has started
+        val setOff = classes.minOfOrNull { it.start }?.let { date.atStartOfDay().plusMinutes(it.toLong()) }
+        if (setOff != null && now < setOff) worthGoing(routine.student("", now.toLocalDate()), date, travel)?.let { warning ->
+            item { Text(warning, style = MaterialTheme.typography.titleMedium) }
+        }
         if (classes.isEmpty()) item { Text("No classes.", style = MaterialTheme.typography.bodyLarge) }
         items(classes) { slot ->
-            ClassCard(slot, routine, started = date.atStartOfDay().plusMinutes(slot.start.toLong()) <= now,
+            ClassCard(slot, routine, cancelWarning(slot, routine.marks, date), started = date.atStartOfDay().plusMinutes(slot.start.toLong()) <= now,
                 status = routine.statusOf(slot, date)) { onMark(listOf(slot), date, it) }
         }
         if (classes.any { routine.statusOf(it, date) != Status.CANCELLED }) item {
@@ -141,7 +148,7 @@ fun TodayScreen(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ClassCard(slot: Slot, routine: Routine, started: Boolean, status: Status?, onMark: (Status?) -> Unit) {
+private fun ClassCard(slot: Slot, routine: Routine, warning: String?, started: Boolean, status: Status?, onMark: (Status?) -> Unit) {
     val tally = routine.tally(slot.course)
     val verdict = tally.verdict(routine.minPercent)
     Card(Modifier.fillMaxWidth()) {
@@ -153,6 +160,7 @@ private fun ClassCard(slot: Slot, routine: Routine, started: Boolean, status: St
                 verdict.text, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.titleMedium,
                 color = if (verdict.safe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
             )
+            if (status == null && warning != null) Text(warning)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (option in Status.entries) FilterChip(
                     selected = status == option,
@@ -225,13 +233,15 @@ private fun NumberField(label: String, value: String, onChange: (String) -> Unit
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun RoutineScreen(slots: List<Slot>, importing: ImportActions) {
+fun RoutineScreen(slots: List<Slot>, importing: ImportActions, onShare: () -> Unit) {
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(importing.byHand) { Text("Edit") }
                 OutlinedButton(importing.ics) { Text("Import .ics") }
                 OutlinedButton(importing.photo) { Text("Import photo") }
+                OutlinedButton(onShare) { Text("Share as QR") }
+                OutlinedButton(importing.scan) { Text("Scan QR") }
             }
         }
         for (day in weekFromSunday) {
@@ -269,8 +279,10 @@ private fun CourseDialog(title: String, courses: List<String>, onDismiss: () -> 
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun PhotosScreen(photos: List<BoardPhoto>, courses: List<String>, onOpen: (BoardPhoto) -> Unit, onMove: (BoardPhoto, String) -> Unit) {
+fun PhotosScreen(photos: List<BoardPhoto>, texts: Map<String, String>, courses: List<String>, onOpen: (BoardPhoto) -> Unit, onMove: (BoardPhoto, String) -> Unit) {
     var moving by remember { mutableStateOf<BoardPhoto?>(null) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val found = photos.search(query, texts)
     LazyVerticalGrid(
         GridCells.Adaptive(104.dp), contentPadding = PaddingValues(16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -279,7 +291,13 @@ fun PhotosScreen(photos: List<BoardPhoto>, courses: List<String>, onOpen: (Board
             Text(if (photos.isEmpty()) "No board photos yet. Take one from the Today tab during class."
                 else "Tap a photo to open it. Hold it to move it to another subject.")
         }
-        for ((album, inAlbum) in photos.groupBy { it.album }.toSortedMap()) {
+        if (photos.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+            OutlinedTextField(query, { query = it }, label = { Text("Search the boards") }, singleLine = true)
+        }
+        if (photos.isNotEmpty() && found.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+            Text("Nothing found. Handwriting is often misread, so try another word.")
+        }
+        for ((album, inAlbum) in found.groupBy { it.album }.toSortedMap()) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Text("$album (${inAlbum.size})", Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleLarge)
             }

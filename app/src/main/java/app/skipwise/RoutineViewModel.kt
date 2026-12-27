@@ -1,6 +1,7 @@
 package app.skipwise
 
 import android.app.Application
+import android.content.Context
 import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,6 +15,7 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
@@ -63,6 +65,17 @@ class RoutineViewModel(private val app: Application) : AndroidViewModel(app) {
     private val boards = if (boardsSupported) Boards(app) else null
     var photos by mutableStateOf<List<BoardPhoto>>(emptyList())
         private set
+    var boardTexts by mutableStateOf<Map<String, String>>(emptyMap())
+        private set
+    private var reading: Job? = null
+
+    private val friendCodes = app.getSharedPreferences("friends", Context.MODE_PRIVATE)
+    var friends by mutableStateOf(readFriends())
+        private set
+    var name by mutableStateOf(app.prefs().getString("name", "")!!)
+        private set
+    var travel by mutableStateOf(app.prefs().getInt("travel", 0))
+        private set
 
     init { viewModelScope.launch { Reminders.schedule(app) } }
 
@@ -73,16 +86,17 @@ class RoutineViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun importPhoto(uri: Uri) = import(
         "I couldn't find the days and class times in that photo. Try a straight, sharp photo of the whole table.") {
-        val text = suspendCancellableCoroutine<Text> { cont ->
-            val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-            recognizer.process(InputImage.fromFilePath(app, uri))
-                .addOnSuccessListener { cont.resume(it) }
-                .addOnFailureListener { cont.resumeWithException(it) }
-                .addOnCompleteListener { recognizer.close() }
-        }
-        Grid.parse(text.textBlocks.flatMap { it.lines }.mapNotNull { line ->
+        Grid.parse(readText(uri).textBlocks.flatMap { it.lines }.mapNotNull { line ->
             line.boundingBox?.let { Word(line.text, it.centerX(), it.centerY()) }
         })
+    }
+
+    private suspend fun readText(uri: Uri) = suspendCancellableCoroutine<Text> { cont ->
+        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        recognizer.process(InputImage.fromFilePath(app, uri))
+            .addOnSuccessListener { cont.resume(it) }
+            .addOnFailureListener { cont.resumeWithException(it) }
+            .addOnCompleteListener { recognizer.close() }
     }
 
     private fun import(failure: String, read: suspend () -> List<Slot>) {
@@ -117,7 +131,30 @@ class RoutineViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     fun loadPhotos() {
-        viewModelScope.launch { photos = withContext(Dispatchers.IO) { boards?.all().orEmpty() } }
+        viewModelScope.launch {
+            photos = withContext(Dispatchers.IO) { boards?.all().orEmpty() }
+            if (reading?.isActive != true) reading = viewModelScope.launch(Dispatchers.IO) { readBoards() }
+        }
+    }
+
+    /** Reads the words on photos that haven't been read yet, so they can be searched. */
+    private suspend fun readBoards() {
+        val store = app.getSharedPreferences("boardText", Context.MODE_PRIVATE)
+        fun known() = store.all.mapValues { it.value.toString() }
+        boardTexts = known()
+        val tried = mutableSetOf<String>()
+        while (true) {
+            val photo = photos.find { it.name !in boardTexts && tried.add(it.name) } ?: break
+            val text = try {
+                readText(photo.uri).text
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                continue // tried again next time the photos load
+            }
+            store.edit { putString(photo.name, text) }
+            boardTexts = known()
+        }
     }
 
     /** Where the camera should save, or null (with a message) when the gallery refuses. */
@@ -140,6 +177,37 @@ class RoutineViewModel(private val app: Application) : AndroidViewModel(app) {
             if (!moved) message = "That photo couldn't be moved."
             loadPhotos()
         }
+    }
+
+    private fun readFriends() = friendCodes.all.values.mapNotNull { ShareCode.read(it.toString()) }.sortedBy { it.name }
+
+    /** A code with attendance adds a friend. One without is a routine to import. */
+    fun useCode(code: String) {
+        val student = ShareCode.read(code)
+        when {
+            student == null -> message = "That isn't a SkipWise code."
+            student.tallies.isEmpty() -> drafts = student.slots
+            student.name.isBlank() -> message = "That code has no name. Ask your friend to type theirs and show it again."
+            else -> {
+                friendCodes.edit { putString(student.name, code) }
+                friends = readFriends()
+            }
+        }
+    }
+
+    fun removeFriend(name: String) {
+        friendCodes.edit { remove(name) }
+        friends = readFriends()
+    }
+
+    fun rename(value: String) {
+        app.prefs().edit { putString("name", value) }
+        name = value
+    }
+
+    fun changeTravel(minutes: Int) {
+        app.prefs().edit { putInt("travel", minutes) }
+        travel = minutes
     }
 
     fun setBaseline(baseline: Baseline) { viewModelScope.launch { dao.setBaseline(baseline) } }

@@ -20,6 +20,13 @@ Get `SkipWise.apk` from the [latest release](../../releases/latest) and open it 
 - Counts theory and practical separately. Cancelled classes and holidays don't count.
 - Files board photos under the class you're in, as albums in your phone's gallery (Android 10 or newer).
 
+- Finds the best days to skip: the most days off in a row for the fewest classes, without dropping below your limit.
+- Finds a day your whole group can skip, from QR codes you scan off each other's phones. It names whoever can't.
+- Warns you when a day has more travel than class, or when a class is often cancelled.
+- Searches the text on your board photos.
+- Makes a weekly "damage report" picture to share.
+- Shares your routine with classmates as a QR code.
+
 SkipWise has no internet permission. Your college's own attendance record is still the one that counts.
 
 ## Nepali dates
@@ -40,4 +47,6 @@ Written in Kotlin with Jetpack Compose, Room, AlarmManager and ML Kit text recog
 ## Known limits
 
 - Reading a routine from a photo is rough. Expect to correct some classes.
+- Board search reads printed and neat English writing. Messy handwriting and Nepali text usually won't be found.
+- Scanning QR codes uses Google Play services, which may need internet the first time.
 - Some phones, Xiaomi among them, stop background apps to save battery, which can delay reminders. Turn off battery saving for SkipWise if that happens.

@@ -14,6 +14,12 @@ import java.util.Locale
 
 data class BoardPhoto(val uri: Uri, val album: String, val name: String)
 
+/** Photos whose subject or board text has every word of [query]. [texts] is keyed by photo name. */
+fun List<BoardPhoto>.search(query: String, texts: Map<String, String>): List<BoardPhoto> {
+    val words = query.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    return filter { photo -> "${photo.album} ${texts[photo.name].orEmpty()}".let { text -> words.all { text.contains(it, ignoreCase = true) } } }
+}
+
 private const val ROOT = "Pictures/SkipWise/"
 
 @get:ChecksSdkIntAtLeast(api = 29)

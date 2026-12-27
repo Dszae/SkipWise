@@ -3,6 +3,7 @@ package app.skipwise
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -35,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -44,6 +46,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 
@@ -120,7 +125,18 @@ fun App(vm: RoutineViewModel) {
         ics = { pickIcs.launch(arrayOf("*/*")) }, // file managers label .ics files inconsistently
         photo = { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
         byHand = { vm.drafts = routine?.slots.orEmpty() },
+        scan = {
+            GmsBarcodeScanning.getClient(context,
+                GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build())
+                .startScan()
+                .addOnSuccessListener { vm.useCode(it.rawValue.orEmpty()) }
+                .addOnFailureListener {
+                    vm.message = "The scanner couldn't start. It comes with Google Play services and needs internet the first time."
+                }
+        },
     )
+    var code by remember { mutableStateOf<String?>(null) }
+    var report by remember { mutableStateOf<Bitmap?>(null) }
 
     val drafts = vm.drafts
     when {
@@ -136,24 +152,42 @@ fun App(vm: RoutineViewModel) {
         routine.slots.isEmpty() -> WelcomeScreen(importing)
         else -> Scaffold(topBar = {
             ScrollableTabRow(tab, Modifier.statusBarsPadding(), edgePadding = 0.dp) {
-                listOfNotNull("Today", "Attendance", "Routine", "Photos".takeIf { boardsSupported }).forEachIndexed { i, title ->
+                listOfNotNull("Today", "Plan", "Attendance", "Routine", "Photos".takeIf { boardsSupported }).forEachIndexed { i, title ->
                     Tab(tab == i, { tab = i }, text = { Text(title) })
                 }
             }
         }) { padding ->
             Box(Modifier.padding(padding)) {
                 when (tab) {
-                    0 -> TodayScreen(routine, now, vm::mark, takePhoto.takeIf { boardsSupported })
-                    1 -> AttendanceScreen(routine, vm::setBaseline, vm::setMinPercent)
-                    2 -> RoutineScreen(routine.slots, importing)
+                    0 -> TodayScreen(routine, now, vm::mark, takePhoto.takeIf { boardsSupported }, vm.travel)
+                    1 -> PlanScreen(routine, now.toLocalDate(), vm.name, vm.travel, vm.friends, PlanActions(
+                        setName = vm::rename, setTravel = vm::changeTravel, scan = importing.scan, removeFriend = vm::removeFriend,
+                        showCode = { code = ShareCode.write(routine.student(vm.name, now.toLocalDate()), withAttendance = true) },
+                        report = { report = reportCard(routine.weekReport(now.toLocalDate())) },
+                    ))
+                    2 -> AttendanceScreen(routine, vm::setBaseline, vm::setMinPercent)
+                    3 -> RoutineScreen(routine.slots, importing) {
+                        code = ShareCode.write(routine.student("", now.toLocalDate()), withAttendance = false)
+                    }
                     else -> {
                         // On every return, since photos can be deleted in the gallery
                         LifecycleResumeEffect(Unit) { vm.loadPhotos(); onPauseOrDispose {} }
-                        PhotosScreen(vm.photos, routine.courses, openPhoto, vm::movePhoto)
+                        PhotosScreen(vm.photos, vm.boardTexts, routine.courses, openPhoto, vm::movePhoto)
                     }
                 }
             }
         }
+    }
+
+    code?.let { text ->
+        val picture = remember(text) { qrBitmap(text) }
+        if (picture == null) {
+            code = null
+            vm.message = "This routine is too long for one QR code."
+        } else PictureDialog(picture, "QR code", "Scan this with SkipWise on another phone.", null) { code = null }
+    }
+    report?.let { card ->
+        PictureDialog(card, "Weekly damage report", null, onShare = { shareReport(context, card) }) { report = null }
     }
 
     vm.message?.let { message ->
