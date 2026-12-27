@@ -38,6 +38,9 @@ import androidx.compose.ui.unit.dp
 private const val REPO = "https://github.com/Dszae/SkipWise"
 
 private val news = listOf(
+    "1.8" to listOf(
+        "A small release to test updating from inside the app. Nothing else has changed",
+    ),
     "1.7" to listOf(
         "An alert when you open the app and a new version is out",
         "Board photos pick the subject from your routine all day, with a Change button",

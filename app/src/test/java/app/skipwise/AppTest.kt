@@ -89,7 +89,7 @@ class AppTest {
         ui.onNodeWithText("Dipesh Sapkota").assertExists()
         shot("11-about")
         ui.onNodeWithText("What's new").performScrollTo().performClick()
-        ui.onNodeWithText("1.7").assertExists()
+        ui.onNodeWithText("1.8").assertExists()
         shot("12-news")
         ui.onNodeWithContentDescription("Back").performClick()
         ui.onNodeWithText("Report a problem").performScrollTo().performClick()
