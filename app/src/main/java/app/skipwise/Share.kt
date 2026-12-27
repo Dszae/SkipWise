@@ -3,13 +3,27 @@ package app.skipwise
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.Typeface
+import android.net.Uri
+import android.provider.MediaStore
 import android.text.StaticLayout
 import android.text.TextPaint
+import android.text.TextUtils
+import androidx.annotation.RequiresApi
 import androidx.core.content.FileProvider
+import androidx.core.content.contentValuesOf
 import com.google.zxing.BarcodeFormat
+import com.google.zxing.BinaryBitmap
+import com.google.zxing.DecodeHintType
+import com.google.zxing.RGBLuminanceSource
+import com.google.zxing.ReaderException
+import com.google.zxing.common.GlobalHistogramBinarizer
+import com.google.zxing.common.HybridBinarizer
+import com.google.zxing.qrcode.QRCodeReader
 import com.google.zxing.qrcode.QRCodeWriter
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -128,11 +142,74 @@ fun reportCard(report: WeekReport): Bitmap {
     return bitmap
 }
 
-fun shareReport(context: Context, card: Bitmap) {
-    val file = File(context.cacheDir, "report/skipwise-week.png").apply { parentFile!!.mkdirs() }
-    file.outputStream().use { card.compress(Bitmap.CompressFormat.PNG, 100, it) }
+/** The QR code with a line under it, so a friend who gets it as a picture knows what to do. */
+fun qrCard(text: String, title: String): Bitmap? {
+    val qr = qrBitmap(text) ?: return null
+    val card = Bitmap.createBitmap(qr.width, qr.height + 130, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(card)
+    canvas.drawColor(Color.WHITE)
+    canvas.drawBitmap(qr, 0f, 0f, null)
+    val paint = TextPaint(TextPaint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
+    fun line(value: String, size: Float, color: Int, y: Float) {
+        paint.textSize = size
+        paint.color = color
+        canvas.drawText(TextUtils.ellipsize(value, paint, 820f, TextUtils.TruncateAt.END).toString(), card.width / 2f, y, paint)
+    }
+    line(title, 44f, 0xFF1F4D3A.toInt(), qr.height + 20f)
+    line("In SkipWise, tap Scan and choose this picture", 32f, 0xFF5D6163.toInt(), qr.height + 75f)
+    return card
+}
+
+/** The text of a QR code in a picture, or null. */
+fun readQr(context: Context, uri: Uri): String? {
+    fun load(options: BitmapFactory.Options) =
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    load(bounds)
+    // Big camera photos would use too much memory at full size
+    var shrink = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / shrink > 3000) shrink *= 2
+    return load(BitmapFactory.Options().apply { inSampleSize = shrink })?.let(::readQr)
+}
+
+fun readQr(picture: Bitmap): String? {
+    val pixels = IntArray(picture.width * picture.height)
+    picture.getPixels(pixels, 0, picture.width, 0, 0, picture.width, picture.height)
+    val source = RGBLuminanceSource(picture.width, picture.height, pixels)
+    // The first copes with uneven light, the second with blurry or squashed pictures
+    return listOf(HybridBinarizer(source), GlobalHistogramBinarizer(source)).firstNotNullOfOrNull {
+        try {
+            QRCodeReader().decode(BinaryBitmap(it), mapOf(DecodeHintType.TRY_HARDER to true)).text
+        } catch (e: ReaderException) {
+            null
+        }
+    }
+}
+
+fun shareImage(context: Context, picture: Bitmap, name: String) {
+    val file = File(context.cacheDir, "report/$name.png").apply { parentFile!!.mkdirs() }
+    file.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
     val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     context.startActivity(Intent.createChooser(send, null))
+}
+
+/** Puts a picture in the gallery. False if the phone refuses. */
+@RequiresApi(29)
+fun saveImage(context: Context, picture: Bitmap, name: String): Boolean {
+    val resolver = context.contentResolver
+    val uri = runCatching {
+        resolver.insert(MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), contentValuesOf(
+            MediaStore.Images.Media.DISPLAY_NAME to "$name.png",
+            MediaStore.Images.Media.MIME_TYPE to "image/png",
+            // Not inside Pictures/SkipWise, where every folder is a board photo album
+            MediaStore.Images.Media.RELATIVE_PATH to "Pictures/SkipWise shared",
+        ))
+    }.getOrNull() ?: return false
+    val saved = runCatching {
+        resolver.openOutputStream(uri)!!.use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }.getOrDefault(false)
+    if (!saved) resolver.delete(uri, null, null)
+    return saved
 }

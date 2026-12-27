@@ -2,6 +2,7 @@ package app.skipwise
 
 import android.app.Application
 import android.content.Context
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -231,7 +232,24 @@ class RoutineViewModel(private val app: Application) : AndroidViewModel(app) {
             else -> {
                 friendCodes.edit { putString(student.name, code) }
                 friends = readFriends()
+                message = "${student.name} is added. Plan shows the days you can all skip."
             }
+        }
+    }
+
+    fun scanPicture(uri: Uri) {
+        viewModelScope.launch {
+            val code = withContext(Dispatchers.IO) { runCatching { readQr(app, uri) }.getOrNull() }
+            if (code != null) useCode(code)
+            else message = "I couldn't read a QR code in that picture. Ask your friend to send it again with Share, or crop it to just the code."
+        }
+    }
+
+    fun savePicture(picture: Bitmap, name: String, onSaved: () -> Unit) {
+        if (!boardsSupported) return
+        viewModelScope.launch {
+            if (withContext(Dispatchers.IO) { saveImage(app, picture, name) }) onSaved()
+            else message = "Your phone's gallery wouldn't save the picture. Check that there's free storage."
         }
     }
 

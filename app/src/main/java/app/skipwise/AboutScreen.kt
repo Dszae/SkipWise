@@ -1,9 +1,15 @@
 package app.skipwise
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,22 +21,54 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
 private const val REPO = "https://github.com/Dszae/SkipWise"
+private const val CONTACT = "contact@dipeshsapkota7.com.np"
+
+private val news = listOf(
+    "1.5" to listOf(
+        "Save your QR code to the gallery or send it as a picture",
+        "Scan a code from a picture a friend sent you, not only with the camera",
+        "Save the damage report to your gallery",
+        "What's new and Report a problem open inside the app",
+    ),
+    "1.4" to listOf(
+        "A new look for every screen, in light and dark",
+        "Updates install from inside the app",
+        "An About screen",
+    ),
+    "1.3" to listOf(
+        "Find the best days to skip, alone or with friends",
+        "Warnings for classes that are often cancelled and days with more travel than class",
+        "Search the words on your board photos",
+        "Share your routine as a QR code",
+        "A weekly damage report for your story",
+    ),
+)
 
 @Composable
-fun AboutScreen(version: String, updateReady: Boolean, onBack: () -> Unit, onCheck: () -> Unit, onOpen: (String) -> Unit) {
+fun AboutScreen(version: String, updateReady: Boolean, onBack: () -> Unit, onCheck: () -> Unit, onReport: (String) -> Unit, onOpen: (String) -> Unit) {
+    var page by rememberSaveable { mutableStateOf("") }
+    when (page) {
+        "news" -> return WhatsNewScreen { page = "" }
+        "report" -> return ReportScreen(version, { page = "" }, onReport)
+    }
     BackHandler(onBack = onBack)
-    Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(screenPadding), Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.offset(x = (-12).dp)) { IconAction(R.drawable.ic_back, "Back", onBack) }
-        ScreenTitle("SkipWise", "Version $version")
+    Page("SkipWise", "Version $version", onBack) {
         Panel {
             LinkRow(if (updateReady) "An update is ready on Today" else "Check for updates", onClick = if (updateReady) onBack else onCheck)
         }
@@ -50,15 +88,67 @@ fun AboutScreen(version: String, updateReady: Boolean, onBack: () -> Unit, onChe
 
         SectionTitle("The app")
         Panel {
-            LinkRow("Report a problem") { onOpen("$REPO/issues") }
+            LinkRow("What's new") { page = "news" }
             Hairline()
-            LinkRow("What's new") { onOpen("$REPO/releases") }
+            LinkRow("Report a problem") { page = "report" }
             Hairline()
             LinkRow("Source code, MIT licence") { onOpen(REPO) }
         }
         Text("Your routine and attendance stay on this phone. SkipWise goes online only to get updates from GitHub. " +
             "Your college's own attendance record is the one that counts.",
             Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall, color = quietText)
+    }
+}
+
+@Composable
+private fun Page(title: String, note: String?, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) =
+    Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(screenPadding), Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.offset(x = (-12).dp)) { IconAction(R.drawable.ic_back, "Back", onBack) }
+        ScreenTitle(title, note)
+        content()
+    }
+
+@Composable
+private fun WhatsNewScreen(onBack: () -> Unit) {
+    BackHandler(onBack = onBack)
+    Page("What's new", null, onBack) {
+        for ((version, changes) in news) {
+            SectionTitle(version)
+            Panel {
+                changes.forEachIndexed { i, change ->
+                    if (i > 0) Hairline()
+                    Text(change, Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReportScreen(version: String, onBack: () -> Unit, onSend: (String) -> Unit) {
+    BackHandler(onBack = onBack)
+    var text by rememberSaveable { mutableStateOf("") }
+    Page("Report a problem", "What went wrong, and what did you tap just before it?", onBack) {
+        OutlinedTextField(text, { text = it.take(2000) }, Modifier.fillMaxWidth().semantics { contentDescription = "Your report" },
+            minLines = 6, shape = MaterialTheme.shapes.small)
+        Text("Your report goes to the developer by email, with this added: ${phoneDetails(version)}. Your routine and attendance aren't included.",
+            style = MaterialTheme.typography.bodySmall, color = quietText)
+        MainButton("Continue in email", Modifier.fillMaxWidth(), text.isNotBlank()) { onSend(text.trim()) }
+    }
+}
+
+fun phoneDetails(version: String) = "SkipWise $version, Android ${Build.VERSION.RELEASE}, ${Build.MANUFACTURER} ${Build.MODEL}"
+
+/** Opens the user's email app with the report filled in, or the share menu if there isn't one. */
+fun sendReport(context: Context, version: String, report: String) {
+    val subject = "SkipWise problem"
+    val body = "$report\n\n${phoneDetails(version)}"
+    try {
+        context.startActivity(Intent(Intent.ACTION_SENDTO,
+            Uri.parse("mailto:$CONTACT?subject=${Uri.encode(subject)}&body=${Uri.encode(body)}")))
+    } catch (e: ActivityNotFoundException) {
+        context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
+            .putExtra(Intent.EXTRA_SUBJECT, subject).putExtra(Intent.EXTRA_TEXT, "To $CONTACT\n\n$body"), null))
     }
 }
 

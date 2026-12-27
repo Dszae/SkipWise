@@ -6,11 +6,6 @@ import androidx.activity.ComponentActivity
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import com.google.zxing.BinaryBitmap
-import com.google.zxing.DecodeHintType
-import com.google.zxing.RGBLuminanceSource
-import com.google.zxing.common.HybridBinarizer
-import com.google.zxing.qrcode.QRCodeReader
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -20,6 +15,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.time.LocalDate
 
@@ -142,13 +138,21 @@ class PlanScreenTest {
         for (attendance in listOf(true, false)) {
             val text = ShareCode.write(student("Asha", 17, 20), attendance)
             println("QR characters: ${text.length}")
-            val qr = qrBitmap(text)!!
-            save("9-qr-$attendance", qr)
-            val pixels = IntArray(qr.width * qr.height).also { qr.getPixels(it, 0, qr.width, 0, 0, qr.width, qr.height) }
-            assertEquals(text, QRCodeReader().decode(BinaryBitmap(HybridBinarizer(RGBLuminanceSource(qr.width, qr.height, pixels))),
-                mapOf(DecodeHintType.TRY_HARDER to true)).text)
+            val card = qrCard(text, "Asha's attendance")!!
+            save("9-qr-$attendance", card)
+            assertEquals(text, readQr(card))
+            // A screenshot sent through a chat app: smaller, squashed, with other things around it
+            val screen = Bitmap.createBitmap(1080, 2300, Bitmap.Config.ARGB_8888)
+            Canvas(screen).apply { drawColor(0xFF303234.toInt()); drawBitmap(card, 90f, 600f, null) }
+            val sent = ByteArrayOutputStream()
+            Bitmap.createScaledBitmap(screen, 751, 1600, true).compress(Bitmap.CompressFormat.JPEG, 60, sent)
+            val file = File.createTempFile("sent", ".jpg").apply { writeBytes(sent.toByteArray()); deleteOnExit() }
+            assertEquals(text, readQr(ui.activity, android.net.Uri.fromFile(file)))
         }
-        assertNull(qrBitmap("x".repeat(5000)))
+        assertNull(qrCard("x".repeat(5000), ""))
+        assertNull(readQr(Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888)))
+        val notAPicture = File.createTempFile("sent", ".jpg").apply { writeText("hello"); deleteOnExit() }
+        assertNull(readQr(ui.activity, android.net.Uri.fromFile(notAPicture)))
     }
 
     @Test fun reportCardDraws() {

@@ -18,7 +18,7 @@ A calendar tells you when class is. SkipWise tells you "5 skips left" or "Go. Sk
 **Plan your bunks**
 
 - **Find me a holiday.** Finds the most days off in a row for the fewest missed classes, without dropping below your limit.
-- **Gang bunk.** Scan your friends' QR codes and get a day you can all skip. It names whoever can't.
+- **Gang bunk.** Scan your friends' QR codes, from their screen or a picture they send, and get a day you can all skip. It names whoever can't.
 - **Is it worth going?** Warns you when a day has at least as much travel as class.
 - **Damage report.** Turns your week into a picture for your story, with a rude comment.
 
@@ -44,7 +44,7 @@ A calendar tells you when class is. SkipWise tells you "5 skips left" or "Go. Sk
 2. Open the file. Android will ask you to allow installs from your browser, because the app isn't on the Play Store.
 3. Import your routine, set your college's minimum attendance, and add the attendance you already have.
 
-SkipWise is new and has had little testing on real phones. If something breaks, please [open an issue](https://github.com/Dszae/SkipWise/issues) with your phone model and a screenshot. Your college's own attendance record is still the one that counts.
+SkipWise is new and has had little testing on real phones. If something breaks, use Report a problem in the app (behind the **i** on Today), or [open an issue](https://github.com/Dszae/SkipWise/issues). Your college's own attendance record is still the one that counts.
 
 ## Privacy
 
@@ -59,7 +59,7 @@ Some college systems export `.ics` files with Bikram Sambat dates written as if 
 - Reading a routine from a photo is rough. Expect to correct some classes.
 - Board search reads printed and neat English writing. Messy handwriting and Nepali text usually won't be found.
 - Version 1.3 and older can't update themselves. Install 1.4 from this page once, and later updates come through the app.
-- Scanning QR codes uses Google Play services, which may need internet the first time.
+- Scanning QR codes with the camera uses Google Play services, which may need internet the first time.
 - Some phones, Xiaomi among them, stop background apps to save battery, which can delay reminders. Turn off battery saving for SkipWise if that happens.
 
 ## Build it

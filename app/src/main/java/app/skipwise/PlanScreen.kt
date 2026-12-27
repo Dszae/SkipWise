@@ -159,7 +159,7 @@ private fun DayRow(date: LocalDate, title: String, note: String?, titleColor: Co
     }
 
 @Composable
-fun PictureDialog(picture: Bitmap, description: String, note: String?, onShare: (() -> Unit)?, onDismiss: () -> Unit) = AlertDialog(
+fun PictureDialog(picture: Bitmap, description: String, note: String?, onShare: () -> Unit, onSave: (() -> Unit)?, onDismiss: () -> Unit) = AlertDialog(
     onDismissRequest = onDismiss,
     text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -168,6 +168,9 @@ fun PictureDialog(picture: Bitmap, description: String, note: String?, onShare: 
             if (note != null) Text(note)
         }
     },
-    confirmButton = { if (onShare != null) TextButton(onShare) { Text("Share") } },
-    dismissButton = { TextButton(onDismiss) { Text("Close") } },
+    confirmButton = { TextButton(onShare) { Text("Share") } },
+    dismissButton = {
+        TextButton(onDismiss) { Text("Close") }
+        if (onSave != null) TextButton(onSave) { Text("Save") }
+    },
 )

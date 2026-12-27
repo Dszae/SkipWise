@@ -114,21 +114,24 @@ fun App(vm: RoutineViewModel) {
             vm.message = "This phone has no gallery app to open."
         }
     }
+    var scanning by rememberSaveable { mutableStateOf(false) }
+    val pickCode = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let(vm::scanPicture) }
     val importing = ImportActions(
         ics = { pickIcs.launch(arrayOf("*/*")) }, // file managers label .ics files inconsistently
         photo = { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
         byHand = { vm.drafts = routine?.slots.orEmpty() },
-        scan = {
-            GmsBarcodeScanning.getClient(context,
-                GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build())
-                .startScan()
-                .addOnSuccessListener { vm.useCode(it.rawValue.orEmpty()) }
-                .addOnFailureListener {
-                    vm.message = "The scanner couldn't start. It comes with Google Play services and needs internet the first time."
-                }
-        },
+        scan = { scanning = true },
     )
-    var code by remember { mutableStateOf<String?>(null) }
+    val scanWithCamera: () -> Unit = {
+        GmsBarcodeScanning.getClient(context,
+            GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build())
+            .startScan()
+            .addOnSuccessListener { vm.useCode(it.rawValue.orEmpty()) }
+            .addOnFailureListener {
+                vm.message = "The scanner couldn't start. It comes with Google Play services and needs internet the first time."
+            }
+    }
+    var code by remember { mutableStateOf<Pair<String, String>?>(null) } // title and text
     var report by remember { mutableStateOf<Bitmap?>(null) }
 
     val drafts = vm.drafts
@@ -143,7 +146,7 @@ fun App(vm: RoutineViewModel) {
             },
         )
         routine.slots.isEmpty() -> WelcomeScreen(importing)
-        about -> AboutScreen(vm.version, vm.update != null, { about = false }, { vm.checkForUpdate() }) {
+        about -> AboutScreen(vm.version, vm.update != null, { about = false }, { vm.checkForUpdate() }, { sendReport(context, vm.version, it) }) {
             try {
                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it)))
             } catch (e: ActivityNotFoundException) {
@@ -166,12 +169,12 @@ fun App(vm: RoutineViewModel) {
                     }
                     Screen.Plan -> PlanScreen(routine, now.toLocalDate(), vm.name, vm.travel, vm.friends, PlanActions(
                         setName = vm::rename, setTravel = vm::changeTravel, scan = importing.scan, removeFriend = vm::removeFriend,
-                        showCode = { code = ShareCode.write(routine.student(vm.name, now.toLocalDate()), withAttendance = true) },
+                        showCode = { code = "${vm.name.trim()}'s attendance" to ShareCode.write(routine.student(vm.name, now.toLocalDate()), withAttendance = true) },
                         report = { report = reportCard(routine.weekReport(now.toLocalDate())) },
                     ))
                     Screen.Attendance -> AttendanceScreen(routine, vm::setBaseline, vm::setMinPercent)
                     Screen.Routine -> RoutineScreen(routine.slots, importing) {
-                        code = ShareCode.write(routine.student("", now.toLocalDate()), withAttendance = false)
+                        code = "Class routine" to ShareCode.write(routine.student("", now.toLocalDate()), withAttendance = false)
                     }
                     Screen.Photos -> {
                         // On every return, since photos can be deleted in the gallery
@@ -183,15 +186,24 @@ fun App(vm: RoutineViewModel) {
         }
     }
 
-    code?.let { text ->
-        val picture = remember(text) { qrBitmap(text) }
+    val saved = { Toast.makeText(context, "Saved to your gallery", Toast.LENGTH_SHORT).show() }
+    code?.let { (title, text) ->
+        val picture = remember(title, text) { qrCard(text, title) }
         if (picture == null) {
             code = null
             vm.message = "This routine is too long for one QR code."
-        } else PictureDialog(picture, "QR code", "Scan this with SkipWise on another phone.", null) { code = null }
+        } else PictureDialog(picture, "QR code, $title", "Friends can scan this from your screen or from a picture you send.",
+            onShare = { shareImage(context, picture, "skipwise-code") },
+            onSave = { vm.savePicture(picture, "SkipWise code", saved) }.takeIf { boardsSupported }) { code = null }
     }
     report?.let { card ->
-        PictureDialog(card, "Weekly damage report", null, onShare = { shareReport(context, card) }) { report = null }
+        PictureDialog(card, "Weekly damage report", null, onShare = { shareImage(context, card, "skipwise-week") },
+            onSave = { vm.savePicture(card, "SkipWise week", saved) }.takeIf { boardsSupported }) { report = null }
+    }
+
+    if (scanning) ChoiceDialog("Scan a code", listOf("Use the camera", "Choose a picture"), { scanning = false }) {
+        scanning = false
+        if (it == 0) scanWithCamera() else pickCode.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
 
     vm.message?.let { message ->

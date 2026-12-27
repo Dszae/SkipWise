@@ -16,6 +16,9 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Rule
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -82,6 +85,17 @@ class AppTest {
         ui.onNodeWithContentDescription("About SkipWise").performClick()
         ui.onNodeWithText("Dipesh Sapkota").assertExists()
         shot("11-about")
+        ui.onNodeWithText("What's new").performScrollTo().performClick()
+        ui.onNodeWithText("1.5").assertExists()
+        shot("12-news")
+        ui.onNodeWithContentDescription("Back").performClick()
+        ui.onNodeWithText("Report a problem").performScrollTo().performClick()
+        ui.onNodeWithContentDescription("Your report").performTextInput("Tapped Went & it closed")
+        shot("13-report")
+        ui.onNodeWithText("Continue in email").performClick()
+        val mail = shadowOf(ui.activity).nextStartedActivity.data.toString()
+        assertTrue(mail, mail.startsWith("mailto:contact@dipeshsapkota7.com.np?subject=") && "Went%20%26%20it" in mail)
+        ui.onNodeWithContentDescription("Back").performClick()
         ui.onNodeWithContentDescription("Back").performClick()
 
         // A reminder fires, then the notification's own button records the class
