@@ -40,6 +40,11 @@ import java.util.Locale
 private const val REPO = "https://github.com/Dszae/SkipWise"
 
 private val news = listOf(
+    "1.12" to listOf(
+        "Exams and assignments, with a countdown on Today and reminders the evening before and that morning. Add them in Plan",
+        "Exam days are never suggested for skipping",
+        "Nepali dates on Today and in the holiday calendar, on phones set to Nepal's time",
+    ),
     "1.11" to listOf(
         "A home screen widget with your next class and skips left. Hold an empty spot on your home screen and tap Widgets to add it",
         "Cancel a holiday of several days at once, at the bottom of Today",
