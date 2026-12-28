@@ -142,6 +142,8 @@ fun App(vm: RoutineViewModel) {
     var code by remember { mutableStateOf<Pair<String, String>?>(null) } // title and text
     var report by remember { mutableStateOf<Bitmap?>(null) }
 
+    var deadlineId by rememberSaveable { mutableStateOf<Int?>(null) } // the one being edited, 0 for a new one
+
     val drafts = vm.drafts
     when {
         routine == null || vm.busy -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
@@ -162,6 +164,12 @@ fun App(vm: RoutineViewModel) {
                 vm.message = "This phone has no browser to open that."
             }
         }
+        deadlineId != null -> {
+            val today = now.toLocalDate()
+            val deadline = routine.deadlines.find { it.id == deadlineId } ?: Deadline(title = "", date = today.toEpochDay())
+            DeadlineScreen(deadline, routine.slots.map { it.subject }.distinct().sorted(), today, usesNepaliDates(), { deadlineId = null },
+                onSave = { vm.saveDeadline(it); deadlineId = null }, onRemove = { vm.removeDeadline(deadline); deadlineId = null })
+        }
         else -> {
             val ready = vm.update
             if (vm.updateAlert && ready != null) UpdateAlert(ready.version, vm::answerAlert) {
@@ -180,13 +188,15 @@ fun App(vm: RoutineViewModel) {
             }) { padding ->
                 Crossfade(tab, Modifier.padding(padding), tween(160), label = "tab") { shown ->
                     when (Screen.entries[shown]) {
-                        Screen.Today -> TodayScreen(routine, now, vm::mark, takePhoto.takeIf { boardsSupported }, vm.travel, { about = true }, vm::setMarks) {
+                        Screen.Today -> TodayScreen(routine, now, vm::mark, takePhoto.takeIf { boardsSupported }, vm.travel, { about = true }, vm::setMarks,
+                            onDeadline = { deadlineId = it.id }) {
                             vm.update?.let { UpdateBanner(it.version, vm.updateProgress, vm::installUpdate) }
                         }
                         Screen.Plan -> PlanScreen(routine, now.toLocalDate(), vm.name, vm.travel, vm.friends, PlanActions(
                             setName = vm::rename, setTravel = vm::changeTravel, scan = importing.scan, removeFriend = vm::removeFriend,
                             showCode = { code = "${vm.name.trim()}'s attendance" to ShareCode.write(routine.student(vm.name, now.toLocalDate()), withAttendance = true) },
                             report = { report = reportCard(routine.weekReport(now.toLocalDate())) },
+                            deadline = { deadlineId = it?.id ?: 0 },
                         ))
                         Screen.Attendance -> AttendanceScreen(routine, vm::setBaseline, vm::setMinPercent)
                         Screen.Routine -> RoutineScreen(routine.slots, importing) {

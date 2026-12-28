@@ -28,7 +28,8 @@ private val friend = ShareCode.write(Student("राम \"R\"", slots, mapOf("Ma
 // More than one screenful, the longest running class an .ics can give, and awkward characters
 private val backup = Backup(today, slots + Slot(subject = "गणित\n\"III\"", day = 7, start = 0, end = 1440, weeks = 500),
     List(400) { Mark("गणित\n\"III\"", today.toEpochDay() - it, 600, Status.entries[it % 3]) },
-    listOf(Baseline("Maths", 0, 0), Baseline("Physics", 990, 1000)), 80, 45, "Asha", listOf(friend))
+    listOf(Baseline("Maths", 0, 0), Baseline("Physics", 990, 1000)), 80, 45, "Asha", listOf(friend),
+    listOf(Deadline(title = "Mid-term \"1\"", subject = "गणित", date = today.toEpochDay() + 9), Deadline(title = "Lab report", date = today.toEpochDay() + 2, exam = false)))
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -36,6 +37,8 @@ class BackupFileTest {
     @Test fun badFilesAreRefusedWhole() {
         val good = backup.write()
         assertEquals(backup, Backup.read(good))
+        val from110 = org.json.JSONObject(good).apply { remove("deadlines") }.toString()
+        assertEquals(backup.copy(deadlines = emptyList()), Backup.read(from110))
         assertNull(Backup.read(""))
         assertNull(Backup.read("{}"))
         assertNull(Backup.read(good.dropLast(100)))
@@ -54,7 +57,7 @@ class BackupTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
 
     private fun Backup.withoutIds() = copy(slots = slots.map { it.copy(id = 0) }.sortedBy { it.toString() }, marks = marks.sortedBy { it.toString() },
-        baselines = baselines.sortedBy { it.course })
+        baselines = baselines.sortedBy { it.course }, deadlines = deadlines.map { it.copy(id = 0) }.sortedBy { it.date })
 
     private fun waitFor(text: String) = ui.waitUntil(20_000) { ui.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
 

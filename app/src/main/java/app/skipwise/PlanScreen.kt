@@ -41,6 +41,7 @@ class PlanActions(
     val scan: () -> Unit = {},
     val removeFriend: (String) -> Unit = {},
     val report: () -> Unit = {},
+    val deadline: (Deadline?) -> Unit = {}, // null adds one
 )
 
 @Composable
@@ -78,6 +79,21 @@ fun PlanScreen(routine: Routine, today: LocalDate, name: String, travel: Int, fr
                 holidays.isEmpty() -> "You can't afford a full day off in the next two months. Go to class."
                 else -> "Each day assumes you go to everything before it"
             }, style = MaterialTheme.typography.bodySmall, color = quietText)
+        }
+
+        item { SectionTitle("Exams and assignments") }
+        item {
+            Panel {
+                for (deadline in routine.upcoming(today)) {
+                    DeadlineRow(deadline, today, usesNepaliDates()) { actions.deadline(deadline) }
+                    Hairline()
+                }
+                Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
+                    Text("You get a reminder the evening before and that morning. Exam days are never suggested for skipping.",
+                        style = MaterialTheme.typography.bodyMedium, color = quietText)
+                    SideButton("Add an exam or assignment", Modifier.fillMaxWidth()) { actions.deadline(null) }
+                }
+            }
         }
 
         item { SectionTitle("Gang bunk") }

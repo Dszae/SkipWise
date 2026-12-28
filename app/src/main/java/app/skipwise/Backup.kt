@@ -17,6 +17,7 @@ data class Backup(
     val travel: Int,
     val name: String,
     val friends: List<String>, // their QR codes
+    val deadlines: List<Deadline> = emptyList(),
 ) {
     fun write(): String = JSONObject()
         .put("skipwiseBackup", VERSION)
@@ -32,6 +33,9 @@ data class Backup(
         }))
         .put("baselines", JSONArray(baselines.map {
             JSONObject().put("course", it.course).put("attended", it.attended).put("held", it.held)
+        }))
+        .put("deadlines", JSONArray(deadlines.map {
+            JSONObject().put("title", it.title).put("subject", it.subject).put("date", it.date).put("exam", it.exam)
         }))
         .toString()
 
@@ -62,8 +66,13 @@ data class Backup(
             require(baselines.all { it.held <= 1000 && it.attended in 0..it.held })
             val saved = json.getLong("saved").also { require(it in days) }
             val friends = json.getJSONArray("friends").let { codes -> List(codes.length(), codes::getString) }
+            // Backups made before 1.12 have none
+            val deadlines = if (!json.has("deadlines")) emptyList() else list("deadlines") {
+                Deadline(title = it.getString("title"), subject = it.getString("subject"), date = it.getLong("date"), exam = it.getBoolean("exam"))
+            }
+            require(deadlines.all { it.date in days })
             Backup(LocalDate.ofEpochDay(saved), slots, marks, baselines, json.getInt("minPercent").coerceIn(50, 95),
-                json.getInt("travel").coerceIn(0, 120), json.getString("name").take(30), friends)
+                json.getInt("travel").coerceIn(0, 120), json.getString("name").take(30), friends, deadlines)
         }.getOrNull()
 
         /** Null when the file isn't a backup. Any file can be picked, so a huge one isn't read whole. */

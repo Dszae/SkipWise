@@ -12,6 +12,8 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.Upsert
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 
@@ -48,6 +50,16 @@ data class Mark(val course: String, val date: Long, val start: Int, val status: 
 @Entity(tableName = "baselines")
 data class Baseline(@PrimaryKey val course: String, val attended: Int, val held: Int)
 
+/** An exam, or an assignment to hand in. The subject may be empty. */
+@Entity(tableName = "deadlines")
+data class Deadline(
+    @PrimaryKey(autoGenerate = true) val id: Int = 0,
+    val title: String,
+    val subject: String = "",
+    val date: Long,
+    val exam: Boolean = true,
+)
+
 @Dao
 interface RoutineDao {
     @Query("SELECT * FROM slots ORDER BY day, start") fun slots(): Flow<List<Slot>>
@@ -64,6 +76,11 @@ interface RoutineDao {
     @Query("DELETE FROM marks") suspend fun clearMarks()
     @Query("DELETE FROM baselines") suspend fun clearBaselines()
     @Upsert suspend fun setBaselines(baselines: List<Baseline>)
+    @Query("SELECT * FROM deadlines") fun deadlines(): Flow<List<Deadline>>
+    @Query("SELECT * FROM deadlines") suspend fun deadlinesNow(): List<Deadline>
+    @Upsert suspend fun setDeadlines(deadlines: List<Deadline>)
+    @Delete suspend fun removeDeadline(deadline: Deadline)
+    @Query("DELETE FROM deadlines") suspend fun clearDeadlines()
 
     @Transaction
     suspend fun replaceSlots(slots: List<Slot>) {
@@ -79,18 +96,26 @@ interface RoutineDao {
         replaceSlots(backup.slots)
         mark(backup.marks)
         setBaselines(backup.baselines)
+        clearDeadlines()
+        setDeadlines(backup.deadlines)
     }
 }
 
-@Database(entities = [Slot::class, Mark::class, Baseline::class], version = 1, exportSchema = false)
+@Database(entities = [Slot::class, Mark::class, Baseline::class, Deadline::class], version = 2, exportSchema = false)
 abstract class RoutineDb : RoomDatabase() {
     abstract fun dao(): RoutineDao
 
     companion object {
+        /** 1.12 added deadlines. What's in the other tables stays as it is. */
+        private val addDeadlines = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) = db.execSQL("CREATE TABLE IF NOT EXISTS `deadlines` " +
+                "(`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `subject` TEXT NOT NULL, `date` INTEGER NOT NULL, `exam` INTEGER NOT NULL)")
+        }
+
         @Volatile private var instance: RoutineDb? = null
         fun get(context: Context): RoutineDb = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, RoutineDb::class.java, "routine.db")
-                .build().also { instance = it }
+                .addMigrations(addDeadlines).build().also { instance = it }
         }
     }
 }

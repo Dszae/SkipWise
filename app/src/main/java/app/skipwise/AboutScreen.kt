@@ -102,7 +102,7 @@ fun AboutScreen(version: String, updateReady: Boolean, onBack: () -> Unit, onChe
             Hairline()
             LinkRow("Restore a backup", onRestore)
         }
-        Text("One file with your routine, attendance, settings and friends' codes. Save one before you change phones or reinstall SkipWise. Board photos stay in your gallery, but SkipWise can't show the old ones after a reinstall.",
+        Text("One file with your routine, attendance, exams, settings and friends' codes. Save one before you change phones or reinstall SkipWise. Board photos stay in your gallery, but SkipWise can't show the old ones after a reinstall.",
             style = MaterialTheme.typography.bodySmall, color = quietText)
 
         SectionTitle("Developer")
@@ -133,7 +133,7 @@ fun AboutScreen(version: String, updateReady: Boolean, onBack: () -> Unit, onChe
 }
 
 @Composable
-private fun Page(title: String, note: String?, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) =
+fun Page(title: String, note: String?, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) =
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(screenPadding), Arrangement.spacedBy(12.dp)) {
         Row(Modifier.offset(x = (-12).dp)) { IconAction(R.drawable.ic_back, "Back", onBack) }
         ScreenTitle(title, note)

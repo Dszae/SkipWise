@@ -36,6 +36,7 @@ data class Routine(
     val marks: List<Mark> = emptyList(),
     val baselines: List<Baseline> = emptyList(),
     val minPercent: Int = DEFAULT_MIN_PERCENT,
+    val deadlines: List<Deadline> = emptyList(),
 ) {
     val courses get() = slots.map { it.course }.distinct().sorted()
     fun tally(course: String) = tally(course, marks, baselines)
@@ -56,7 +57,7 @@ class RoutineViewModel(private val app: Application) : AndroidViewModel(app) {
     private val dao = RoutineDb.get(app).dao()
     private val minPercent = MutableStateFlow(app.minPercent())
 
-    private val changes = combine(dao.slots(), dao.marks(), dao.baselines(), minPercent, ::Routine)
+    private val changes = combine(dao.slots(), dao.marks(), dao.baselines(), minPercent, dao.deadlines(), ::Routine)
 
     /** Null until the database has loaded, so the empty screen doesn't flash. */
     val routine = changes.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
@@ -321,7 +322,7 @@ class RoutineViewModel(private val app: Application) : AndroidViewModel(app) {
             try {
                 withContext(Dispatchers.IO) {
                     Backup(LocalDate.now(), dao.slotsNow(), dao.marksNow(), dao.baselinesNow(), app.minPercent(), travel, name,
-                        friendCodes.all.values.map { it.toString() }).save(app, uri)
+                        friendCodes.all.values.map { it.toString() }, dao.deadlinesNow()).save(app, uri)
                 }
                 message = "Your backup is saved. Keep a copy off this phone, such as in Google Drive or a message to yourself."
             } catch (e: CancellationException) {
@@ -363,6 +364,14 @@ class RoutineViewModel(private val app: Application) : AndroidViewModel(app) {
             Reminders.schedule(app)
             message = "Your backup is restored."
         }
+    }
+
+    fun saveDeadline(deadline: Deadline) {
+        viewModelScope.launch { dao.setDeadlines(listOf(deadline)); Reminders.schedule(app) }
+    }
+
+    fun removeDeadline(deadline: Deadline) {
+        viewModelScope.launch { dao.removeDeadline(deadline); Reminders.schedule(app) }
     }
 
     fun setBaseline(baseline: Baseline) { viewModelScope.launch { dao.setBaseline(baseline) } }

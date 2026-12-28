@@ -10,6 +10,7 @@ data class Student(
     val min: Int,
     val asOf: LocalDate, // the day the tallies were true
     val cancelled: Set<Triple<String, Long, Int>> = emptySet(),
+    val exams: Set<LocalDate> = emptySet(),
 ) {
     fun classesOn(date: LocalDate) =
         slots.filter { it.isOn(date) && Triple(it.course, date.toEpochDay(), it.start) !in cancelled }
@@ -22,6 +23,7 @@ data class Student(
      * Staying at the limit that day is enough for the semester: going to later classes only raises it.
      */
     fun canSkip(date: LocalDate): Boolean {
+        if (date in exams) return false
         val missed = classesOn(date).groupingBy { it.course }.eachCount()
         if (missed.isEmpty()) return true
         if (missed.keys.any { it in unknown }) return false
@@ -38,6 +40,7 @@ data class Student(
 fun Routine.student(name: String, today: LocalDate) = Student(
     name, slots, courses.associateWith(::tally), minPercent, today,
     marks.filter { it.status == Status.CANCELLED }.map { Triple(it.course, it.date, it.start) }.toSet(),
+    deadlines.filter { it.exam }.map { it.day }.toSet(),
 )
 
 /** Every class from [from] to [to], as cancelled. */
@@ -53,7 +56,7 @@ fun findHolidays(student: Student, today: LocalDate): List<Holiday> = (1L..60L).
     .filter { student.classesOn(it).isNotEmpty() && student.canSkip(it) }
     .map { date ->
         fun freeRun(step: Long) = generateSequence(date.plusDays(step)) { it.plusDays(step) }
-            .take(7).takeWhile { it > today && student.classesOn(it).isEmpty() }.count()
+            .take(7).takeWhile { it > today && student.classesOn(it).isEmpty() && it !in student.exams }.count()
         Holiday(date, student.classesOn(date), 1 + freeRun(-1) + freeRun(1))
     }
     .sortedWith(compareBy({ it.missed.size.toDouble() / it.daysOff }, { it.date }))

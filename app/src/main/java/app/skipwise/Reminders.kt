@@ -45,13 +45,15 @@ fun nextNudges(slots: List<Slot>, from: LocalDateTime): List<Nudge> {
 
 object Reminders {
     private const val CHANNEL = "classes"
+    private const val DEADLINES = "deadlines"
     const val FIRE = "app.skipwise.FIRE"
     const val MARK = "app.skipwise.MARK"
 
     suspend fun schedule(context: Context, from: LocalDateTime = LocalDateTime.now()) {
         NextClassWidget.refresh(context)
         val alarms = context.getSystemService(AlarmManager::class.java)
-        val next = nextNudges(RoutineDb.get(context).dao().slotsNow(), from).firstOrNull()?.at
+        val dao = RoutineDb.get(context).dao()
+        val next = (nextNudges(dao.slotsNow(), from).map { it.at } + dao.deadlinesNow().flatMap { it.alerts }.filter { it > from }).minOrNull()
         val intent = PendingIntent.getBroadcast(
             context, 0,
             Intent(context, ReminderReceiver::class.java).setAction(FIRE).putExtra("at", next.toString()),
@@ -75,12 +77,31 @@ object Reminders {
             show(context, nudge, tally(slot.course, marks, baselines).verdict(context.minPercent()),
                 cancelWarning(slot, marks, nudge.date))
         }
+        dao.deadlinesNow().filter { at in it.alerts }.forEach { show(context, it, at.toLocalDate()) }
         schedule(context, at)
     }
 
+    private fun show(context: Context, deadline: Deadline, today: LocalDate) {
+        if (!allowed(context)) return
+        val manager = context.getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(
+            NotificationChannel(DEADLINES, "Exams and assignments", NotificationManager.IMPORTANCE_HIGH))
+        val kind = if (deadline.exam) "Exam" else "Assignment due"
+        manager.notify("deadline|${deadline.id}".hashCode(), NotificationCompat.Builder(context, DEADLINES)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("$kind ${countdown(deadline.day, today).lowercase()}")
+            .setContentText(listOf(deadline.title, deadline.subject).filter { it.isNotBlank() }.joinToString(", "))
+            .setAutoCancel(true)
+            .setContentIntent(PendingIntent.getActivity(
+                context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
+            .build())
+    }
+
+    private fun allowed(context: Context) = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(
+        context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
     private fun show(context: Context, nudge: Nudge, verdict: Verdict, warning: String?) {
-        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(
-                context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        if (!allowed(context)) return
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL, "Classes", NotificationManager.IMPORTANCE_HIGH))

@@ -145,6 +145,7 @@ fun TodayScreen(
     onAbout: () -> Unit = {},
     onHoliday: (List<Mark>, Boolean) -> Unit = { _, _ -> },
     nepali: Boolean = usesNepaliDates(),
+    onDeadline: (Deadline) -> Unit = {},
     update: @Composable () -> Unit = {},
 ) {
     var choosing by rememberSaveable { mutableStateOf(false) }
@@ -199,6 +200,15 @@ fun TodayScreen(
                 }
                 if (subject != null) TextButton({ choosing = true }, Modifier.heightIn(min = 48.dp)
                     .semantics { contentDescription = "Change the subject for board photos" }) { Text("Change") }
+            }
+        }
+        val upcoming = if (offset == 0L) routine.upcoming(today).take(3) else emptyList()
+        if (upcoming.isNotEmpty()) item {
+            Panel {
+                upcoming.forEachIndexed { i, deadline ->
+                    if (i > 0) Hairline()
+                    DeadlineRow(deadline, today, nepali) { onDeadline(deadline) }
+                }
             }
         }
         val rest = classes.filter { it != focus }
