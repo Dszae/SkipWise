@@ -8,6 +8,11 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 
+class NepaliDay(val year: Int, val month: Int, val day: Int, val monthLength: Int) {
+    val monthName get() = listOf("Baisakh", "Jestha", "Ashadh", "Shrawan", "Bhadra", "Ashwin",
+        "Kartik", "Mangsir", "Poush", "Magh", "Falgun", "Chaitra")[month - 1]
+}
+
 object NepaliDate {
     private val yearStart = LocalDate.of(2025, 4, 14) // 1 Baisakh 2082
     // Month lengths from github.com/medic/bikram-sambat
@@ -24,6 +29,17 @@ object NepaliDate {
         if (month !in 1..12 || day !in 1..lengths[month - 1]) return null
         val days = months.take(year - 2082).sumOf { it.sum() } + lengths.take(month - 1).sum() + day - 1
         return yearStart.plusDays(days.toLong())
+    }
+
+    /** Null outside the years above. */
+    fun fromAd(date: LocalDate): NepaliDay? {
+        var left = ChronoUnit.DAYS.between(yearStart, date)
+        if (left < 0) return null
+        for ((y, lengths) in months.withIndex()) for ((m, length) in lengths.withIndex()) {
+            if (left < length) return NepaliDay(2082 + y, m + 1, left.toInt() + 1, length)
+            left -= length
+        }
+        return null
     }
 }
 

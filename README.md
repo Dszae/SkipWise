@@ -55,7 +55,7 @@ There's no account and no tracking. SkipWise goes online only to get updates fro
 
 ## Nepali dates
 
-Some college systems export `.ics` files with Bikram Sambat dates written as if they were English ones, which puts classes in the year 2083 AD. SkipWise converts these. If the file names a weekday, that wins over the date. Month lengths cover 2082 to 2085 BS and come from [medic/bikram-sambat](https://github.com/medic/bikram-sambat).
+Some college systems export `.ics` files with Bikram Sambat dates written as if they were English ones, which puts classes in the year 2083 AD. SkipWise converts these. If the file names a weekday, that wins over the date. On phones set to Nepal's time, Today and the holiday calendar show Bikram Sambat dates too. Month lengths cover 2082 to 2085 BS and come from [medic/bikram-sambat](https://github.com/medic/bikram-sambat).
 
 ## Known limits
 

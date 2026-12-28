@@ -36,9 +36,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DateRangePicker
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -48,7 +45,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -148,6 +144,7 @@ fun TodayScreen(
     travel: Int = 0,
     onAbout: () -> Unit = {},
     onHoliday: (List<Mark>, Boolean) -> Unit = { _, _ -> },
+    nepali: Boolean = usesNepaliDates(),
     update: @Composable () -> Unit = {},
 ) {
     var choosing by rememberSaveable { mutableStateOf(false) }
@@ -170,7 +167,8 @@ fun TodayScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(dayName(date.dayOfWeek.value), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
-                    Text(date.format(dayAndMonth), style = MaterialTheme.typography.bodyMedium, color = quietText)
+                    Text(listOfNotNull(date.format(dayAndMonth), if (nepali) NepaliDate.fromAd(date)?.run { "$day $monthName $year" } else null).joinToString(", "),
+                        style = MaterialTheme.typography.bodyMedium, color = quietText)
                 }
                 if (offset != 0L) TextButton({ offset = 0 }) { Text("Today") }
                 IconAction(R.drawable.ic_previous, "Previous week") { offset -= 7 }
@@ -228,7 +226,7 @@ fun TodayScreen(
         }
         item { TextButton({ holiday = true }, Modifier.fillMaxWidth()) { Text("Holiday of several days") } }
     }
-    if (holiday) HolidayDialog(routine, date, { holiday = false }) { marks, cancel ->
+    if (holiday) HolidayDialog(routine, date, today, nepali, { holiday = false }) { marks, cancel ->
         holiday = false
         onHoliday(marks, cancel)
     }
@@ -240,14 +238,12 @@ fun TodayScreen(
 }
 
 /** Cancels every class between two dates. When they're all cancelled already, it puts them back. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HolidayDialog(routine: Routine, date: LocalDate, onDismiss: () -> Unit, onSave: (List<Mark>, Boolean) -> Unit) {
-    // The picker counts in UTC, whatever the phone's timezone
-    fun Long.asDate() = LocalDate.ofEpochDay(Math.floorDiv(this, 86_400_000L))
-    val state = rememberDateRangePickerState(initialDisplayedMonthMillis = date.toEpochDay() * 86_400_000L)
-    val from = state.selectedStartDateMillis?.asDate()
-    val to = state.selectedEndDateMillis?.asDate()
+private fun HolidayDialog(routine: Routine, date: LocalDate, today: LocalDate, nepali: Boolean, onDismiss: () -> Unit, onSave: (List<Mark>, Boolean) -> Unit) {
+    var first by rememberSaveable { mutableStateOf<Long?>(null) }
+    var last by rememberSaveable { mutableStateOf<Long?>(null) }
+    val from = first?.let(LocalDate::ofEpochDay)
+    val to = last?.let(LocalDate::ofEpochDay)
     val classes = if (from != null && to != null) routine.classesBetween(from, to) else emptyList()
     val statuses = remember(routine) { routine.marks.associate { Triple(it.course, it.date, it.start) to it.status } }
     fun statusOf(mark: Mark) = statuses[Triple(mark.course, mark.date, mark.start)]
@@ -256,18 +252,11 @@ private fun HolidayDialog(routine: Routine, date: LocalDate, onDismiss: () -> Un
     val cancelled = classes.filter { statusOf(it) == Status.CANCELLED }
     val putBack = open.isEmpty() && cancelled.isNotEmpty()
     fun count(n: Int) = if (n == 1) "1 class" else "$n classes"
-    DatePickerDialog(
+    AlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton({ onSave(if (putBack) cancelled else open, !putBack) }, enabled = putBack || open.isNotEmpty()) {
-                Text(if (putBack) "Put ${count(cancelled.size)} back" else if (open.isEmpty()) "Cancel classes" else "Cancel ${count(open.size)}")
-            }
-        },
-        dismissButton = { TextButton(onDismiss) { Text("Close") } },
-    ) {
-        DateRangePicker(state, Modifier.weight(1f), showModeToggle = false,
-            title = { Text("Holiday of several days", Modifier.padding(24.dp, 20.dp, 24.dp, 0.dp), style = MaterialTheme.typography.titleLarge) },
-            headline = {
+        title = { Text("Holiday of several days", style = MaterialTheme.typography.titleLarge) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
                     when {
                         from == null -> "Tap the first day off"
@@ -275,10 +264,20 @@ private fun HolidayDialog(routine: Routine, date: LocalDate, onDismiss: () -> Un
                         classes.isEmpty() -> "No classes on those days"
                         putBack -> "These classes are cancelled already"
                         open.isEmpty() -> "You've marked all of these classes already"
-                        else -> "${from.format(dayAndMonth)} to ${to.format(dayAndMonth)}"
-                    }, Modifier.padding(24.dp, 8.dp, 24.dp, 12.dp), style = MaterialTheme.typography.bodyMedium, color = quietText)
-            })
-    }
+                        else -> "${from.short(nepali)} to ${to.short(nepali)}"
+                    }, style = MaterialTheme.typography.bodyMedium, color = quietText)
+                DayGrid(from, to, date, today, nepali) {
+                    if (from == null || to != null || it < from) { first = it.toEpochDay(); last = null } else last = it.toEpochDay()
+                }
+            }
+        },
+        confirmButton = {
+            TextButton({ onSave(if (putBack) cancelled else open, !putBack) }, enabled = putBack || open.isNotEmpty()) {
+                Text(if (putBack) "Put ${count(cancelled.size)} back" else if (open.isEmpty()) "Cancel classes" else "Cancel ${count(open.size)}")
+            }
+        },
+        dismissButton = { TextButton(onDismiss) { Text("Close") } },
+    )
 }
 
 @Composable

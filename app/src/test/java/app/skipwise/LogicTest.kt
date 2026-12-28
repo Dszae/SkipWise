@@ -16,6 +16,27 @@ class LogicTest {
         assertEquals(LocalDate.of(2026, 11, 17), NepaliDate.toAd(2083, 8, 1))
         assertNull(NepaliDate.toAd(2083, 8, 30))
         assertNull(NepaliDate.toAd(2099, 1, 1))
+
+        // Every day the app knows, there and back
+        val first = LocalDate.of(2025, 4, 14)
+        assertNull(NepaliDate.fromAd(first.minusDays(1)))
+        val days = generateSequence(first) { it.plusDays(1) }.takeWhile { NepaliDate.fromAd(it) != null }.toList()
+        assertEquals(LocalDate.of(2029, 4, 13), days.last())
+        for (day in days) NepaliDate.fromAd(day)!!.let { assertEquals(day, NepaliDate.toAd(it.year, it.month, it.day)) }
+        // Dates from published calendars
+        assertEquals("1 Poush", LocalDate.of(2026, 12, 16).short(true))
+        assertEquals("1 Magh", LocalDate.of(2027, 1, 15).short(true))
+        assertEquals("15 January", LocalDate.of(2027, 1, 15).short(false))
+
+        // Months follow each other with no gap, also where the known years end
+        for (nepali in listOf(true, false)) {
+            var month = monthOf(first.minusDays(40), nepali)
+            while (month.first < LocalDate.of(2028, 12, 1)) {
+                val next = monthOf(month.first.plusDays(month.length.toLong()), nepali)
+                if (NepaliDate.fromAd(month.first) != null) assertEquals(month.first.plusDays(month.length.toLong()), next.first)
+                month = next
+            }
+        }
     }
 
     @Test fun collegeRoutineLandsOnItsNamedWeekdays() {
