@@ -40,6 +40,10 @@ import java.util.Locale
 private const val REPO = "https://github.com/Dszae/SkipWise"
 
 private val news = listOf(
+    "1.10" to listOf(
+        "Save your routine and attendance to a backup file, and restore it on a new phone",
+        "QR codes and damage reports you share now say where to get SkipWise",
+    ),
     "1.9" to listOf(
         "A proper release build, signed with SkipWise's own key",
     ),
