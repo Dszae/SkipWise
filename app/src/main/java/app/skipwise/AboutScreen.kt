@@ -40,6 +40,11 @@ import java.util.Locale
 private const val REPO = "https://github.com/Dszae/SkipWise"
 
 private val news = listOf(
+    "1.11" to listOf(
+        "A home screen widget with your next class and skips left. Hold an empty spot on your home screen and tap Widgets to add it",
+        "Cancel a holiday of several days at once, at the bottom of Today",
+        "A long holiday no longer makes a class look like it's often cancelled",
+    ),
     "1.10" to listOf(
         "Save your routine and attendance to a backup file, and restore it on a new phone",
         "QR codes and damage reports you share now say where to get SkipWise",
