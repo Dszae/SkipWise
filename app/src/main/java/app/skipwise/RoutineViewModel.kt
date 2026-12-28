@@ -56,9 +56,10 @@ class RoutineViewModel(private val app: Application) : AndroidViewModel(app) {
     private val dao = RoutineDb.get(app).dao()
     private val minPercent = MutableStateFlow(app.minPercent())
 
+    private val changes = combine(dao.slots(), dao.marks(), dao.baselines(), minPercent, ::Routine)
+
     /** Null until the database has loaded, so the empty screen doesn't flash. */
-    val routine = combine(dao.slots(), dao.marks(), dao.baselines(), minPercent, ::Routine)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    val routine = changes.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     /** Classes being checked before they replace the saved routine. */
     var drafts by mutableStateOf<List<Slot>?>(null)
@@ -89,6 +90,7 @@ class RoutineViewModel(private val app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch { Reminders.schedule(app) }
+        viewModelScope.launch { changes.collect { NextClassWidget.refresh(app) } }
         Updates.scheduleChecks(app)
     }
 

@@ -306,9 +306,6 @@ private fun WeekStrip(selected: LocalDate, today: LocalDate, routine: Routine, o
     }
 }
 
-/** The number people open the app for. */
-private fun Tally.skipFigure(min: Int) = canSkip(min).let { if (held > 0 && it > 0) "$it" else "Go" }
-
 @Composable
 private fun FocusClass(slot: Slot, routine: Routine, warning: String?, started: Boolean, status: Status?, onMark: (Status?) -> Unit) = BoardPanel {
     val tally = routine.tally(slot.course)
@@ -322,11 +319,7 @@ private fun FocusClass(slot: Slot, routine: Routine, warning: String?, started: 
         if (tally.held > 0 && skips > 0) Text(if (skips == 1) "skip left" else "skips left", Modifier.alignByBaseline(), style = MaterialTheme.typography.titleLarge)
     }
     Text(
-        when {
-            tally.held == 0 -> "No attendance recorded yet"
-            skips > 0 -> "You're at ${tally.percent}% and need ${routine.minPercent}%"
-            else -> tally.verdict(routine.minPercent).text.removePrefix("Go. ").removeSuffix(".")
-        }, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium, color = Board.quiet)
+        tally.reason(routine.minPercent), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium, color = Board.quiet)
     if (warning != null) Text(warning, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium, color = Board.gold)
     Register(routine.register(slot.course), Board.chalk, Modifier.padding(top = 16.dp))
     Box(Modifier.padding(top = 20.dp)) {

@@ -49,6 +49,7 @@ object Reminders {
     const val MARK = "app.skipwise.MARK"
 
     suspend fun schedule(context: Context, from: LocalDateTime = LocalDateTime.now()) {
+        NextClassWidget.refresh(context)
         val alarms = context.getSystemService(AlarmManager::class.java)
         val next = nextNudges(RoutineDb.get(context).dao().slotsNow(), from).firstOrNull()?.at
         val intent = PendingIntent.getBroadcast(
@@ -123,6 +124,7 @@ class ReminderReceiver : BroadcastReceiver() {
                         RoutineDb.get(context).dao().mark(listOf(Mark(
                             intent.getStringExtra("course")!!, intent.getLongExtra("date", 0),
                             intent.getIntExtra("start", 0), Status.valueOf(intent.getStringExtra("status")!!))))
+                        NextClassWidget.refresh(context)
                         context.getSystemService(NotificationManager::class.java).cancel(intent.getIntExtra("id", 0))
                     }
                     else -> Reminders.schedule(context) // reboot, app update, clock or timezone change

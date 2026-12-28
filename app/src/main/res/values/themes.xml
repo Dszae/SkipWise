@@ -1,4 +1,8 @@
 <resources>
     <style name="Theme.SkipWise" parent="android:Theme.Material.Light.NoActionBar" />
     <color name="brand">#1F4D3A</color>
+    <!-- The same as Board in Design.kt, which widgets can't read -->
+    <color name="widget_chalk">#F3F1EA</color>
+    <color name="widget_quiet">#B9CCC2</color>
+    <color name="widget_gold">#F2B441</color>
 </resources>

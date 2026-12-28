@@ -28,6 +28,16 @@ fun Tally.verdict(min: Int): Verdict {
     }
 }
 
+/** The number people open the app for. */
+fun Tally.skipFigure(min: Int) = canSkip(min).let { if (held > 0 && it > 0) "$it" else "Go" }
+
+/** The line that goes with [skipFigure]. */
+fun Tally.reason(min: Int) = when {
+    held == 0 -> "No attendance recorded yet"
+    canSkip(min) > 0 -> "You're at $percent% and need $min%"
+    else -> verdict(min).text.removePrefix("Go. ").removeSuffix(".")
+}
+
 fun tally(course: String, marks: List<Mark>, baselines: List<Baseline>): Tally {
     val before = baselines.find { it.course == course }
     val mine = marks.filter { it.course == course }

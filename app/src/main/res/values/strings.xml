@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">SkipWise</string>
+    <string name="widget_name">Next class</string>
+    <string name="widget_description">Your next class and how many more you can skip</string>
 </resources>
