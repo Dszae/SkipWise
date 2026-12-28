@@ -1,5 +1,5 @@
 #!/bin/sh
-# Signs a release build. Usage: sh sign.sh unsigned.apk SkipWise.apk
+# Signs a GitHub release build (:app:assembleGithubRelease). Usage: sh sign.sh unsigned.apk SkipWise.apk
 # Needs ANDROID_HOME, and the signing folder, which is never committed.
 # Versions up to 1.8 used Android's debug key. The lineage proves the new key is ours, so updates still install.
 # Android 13 and newer see the new key. Older versions handle key changes unreliably, so they keep seeing the old one.

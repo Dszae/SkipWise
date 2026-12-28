@@ -30,7 +30,7 @@ import java.security.MessageDigest
 
 data class Release(val version: String, val apk: String, val size: Long, val sha256: String)
 
-/** Finds new versions on GitHub and installs them. Android itself refuses any APK not signed by the same key. */
+/** Finds new versions on GitHub and installs them. Does nothing in the Play build. Android itself refuses any APK not signed by the same key. */
 object Updates {
     private const val PAGE = "https://github.com/Dszae/SkipWise/releases/latest"
     private const val LATEST = "https://api.github.com/repos/Dszae/SkipWise/releases/latest"
@@ -60,7 +60,8 @@ object Updates {
 
     /** The update found by the last check, if it still hasn't been installed. */
     fun pending(context: Context): Release? =
-        context.prefs().getString("release", null)?.let(::parse)?.takeIf { isNewer(it.version, installed(context)) }
+        if (!BuildConfig.SELF_UPDATE) null
+        else context.prefs().getString("release", null)?.let(::parse)?.takeIf { isNewer(it.version, installed(context)) }
 
     /** Asks GitHub. Throws IOException when offline. */
     fun check(context: Context): Release? {
@@ -83,7 +84,7 @@ object Updates {
         open(LATEST).run { try { inputStream.use { it.readBytes().decodeToString() } } finally { disconnect() } }
 
     /** Every time the app opens, but not again when it only rotates or comes back from the camera. */
-    fun checkIsDue(context: Context) = System.currentTimeMillis() - context.prefs().getLong("checked", 0) !in 0..60_000L
+    fun checkIsDue(context: Context) = BuildConfig.SELF_UPDATE && System.currentTimeMillis() - context.prefs().getLong("checked", 0) !in 0..60_000L
 
     /** True until the user has answered the alert for this version. */
     fun shouldAlert(context: Context, release: Release) = context.prefs().getString("alerted", null) != release.version
@@ -93,6 +94,7 @@ object Updates {
         context.prefs().edit { putString("alerted", release.version); putString("announced", release.version) }
 
     fun scheduleChecks(context: Context) {
+        if (!BuildConfig.SELF_UPDATE) return
         val jobs = context.getSystemService(JobScheduler::class.java)
         if (jobs.getPendingJob(JOB)?.intervalMillis != JOB_EVERY) jobs.schedule(
             JobInfo.Builder(JOB, ComponentName(context, UpdateJob::class.java))

@@ -81,7 +81,7 @@ fun AboutScreen(version: String, updateReady: Boolean, onBack: () -> Unit, onChe
     }
     BackHandler(onBack = onBack)
     Page("SkipWise", "Version $version", onBack) {
-        Panel {
+        if (BuildConfig.SELF_UPDATE) Panel {
             LinkRow(if (updateReady) "An update is ready on Today" else "Check for updates", onClick = if (updateReady) onBack else onCheck)
         }
 
@@ -106,7 +106,7 @@ fun AboutScreen(version: String, updateReady: Boolean, onBack: () -> Unit, onChe
             Hairline()
             LinkRow("Source code, MIT licence") { onOpen(REPO) }
         }
-        Text("Your routine and attendance stay on this phone. SkipWise goes online only to get updates from GitHub and to send a problem report when you write one. " +
+        Text("Your routine and attendance stay on this phone. SkipWise goes online only to ${if (BuildConfig.SELF_UPDATE) "get updates from GitHub and to " else ""}send a problem report when you write one. " +
             "Your college's own attendance record is the one that counts.",
             Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall, color = quietText)
     }

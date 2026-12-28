@@ -64,12 +64,14 @@ Some college systems export `.ics` files with Bikram Sambat dates written as if 
 
 ## Build it
 
-You need JDK 17 and the Android SDK (API 35). Android Studio sets both up for you.
+You need JDK 17 and the Android SDK (API 36). Android Studio sets both up for you.
 
 ```
-./gradlew :app:assembleDebug
-./gradlew :app:testDebugUnitTest
+./gradlew :app:assembleGithubDebug
+./gradlew :app:testGithubDebugUnitTest :app:testPlayDebugUnitTest
 ```
+
+There are two builds. `github` is the one on the releases page and updates itself. `play` is for Google Play, which doesn't allow that, so it leaves the updater out: `./gradlew :app:bundlePlayRelease`.
 
 Written in Kotlin with Jetpack Compose, Room, AlarmManager and ML Kit. The skip calculations are in [Bunk.kt](app/src/main/java/app/skipwise/Bunk.kt) and [Plan.kt](app/src/main/java/app/skipwise/Plan.kt).
 

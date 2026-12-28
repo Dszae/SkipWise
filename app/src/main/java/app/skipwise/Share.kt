@@ -98,9 +98,6 @@ object ShareCode {
     }
 }
 
-/** Printed on shared pictures, so people without the app can find it. */
-const val INVITE = "github.com/Dszae/SkipWise"
-
 /** Null when there's too much to fit in one code. */
 fun qrBitmap(text: String): Bitmap? = runCatching {
     val size = 900
@@ -142,7 +139,7 @@ fun reportCard(report: WeekReport): Bitmap {
     text(report.comment, 72f, gold, 0f, bold = true)
     y = 1760f
     text("SkipWise", 46f, cream, 4f, bold = true)
-    text("Get it free: $INVITE", 38f, cream, 0f)
+    text("Get it free: ${BuildConfig.INVITE}", 38f, cream, 0f)
     return bitmap
 }
 
@@ -161,7 +158,7 @@ fun qrCard(text: String, title: String): Bitmap? {
     }
     line(title, 44f, 0xFF1F4D3A.toInt(), qr.height + 20f)
     line("In SkipWise, tap Scan and choose this picture", 32f, 0xFF5D6163.toInt(), qr.height + 75f)
-    line("No app yet? Get it free: $INVITE", 32f, 0xFF5D6163.toInt(), qr.height + 125f)
+    line("No app yet? Get it free: ${BuildConfig.INVITE}", 32f, 0xFF5D6163.toInt(), qr.height + 125f)
     return card
 }
 
@@ -196,7 +193,7 @@ fun shareImage(context: Context, picture: Bitmap, name: String) {
     file.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
     val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri)
-        .putExtra(Intent.EXTRA_TEXT, "Get SkipWise free: https://$INVITE")
+        .putExtra(Intent.EXTRA_TEXT, "Get SkipWise free: ${BuildConfig.INVITE_URL}")
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     context.startActivity(Intent.createChooser(send, null))
 }

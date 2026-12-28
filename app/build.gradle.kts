@@ -7,20 +7,37 @@ plugins {
 
 android {
     namespace = "app.skipwise"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "app.skipwise"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 10
         versionName = "1.9"
+    }
+    flavorDimensions += "store"
+    productFlavors {
+        create("github") {
+            isDefault = true
+            buildConfigField("boolean", "SELF_UPDATE", "true")
+            buildConfigField("String", "INVITE", "\"github.com/Dszae/SkipWise\"")
+            buildConfigField("String", "INVITE_URL", "\"https://github.com/Dszae/SkipWise\"")
+        }
+        create("play") {
+            buildConfigField("boolean", "SELF_UPDATE", "false") // Google Play doesn't allow it
+            buildConfigField("String", "INVITE", "\"SkipWise on Google Play\"")
+            buildConfigField("String", "INVITE_URL", "\"https://play.google.com/store/apps/details?id=app.skipwise\"")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     testOptions { unitTests.isIncludeAndroidResources = true }
 }
 
