@@ -98,6 +98,9 @@ object ShareCode {
     }
 }
 
+/** Printed on shared pictures, so people without the app can find it. */
+const val INVITE = "github.com/Dszae/SkipWise"
+
 /** Null when there's too much to fit in one code. */
 fun qrBitmap(text: String): Bitmap? = runCatching {
     val size = 900
@@ -138,14 +141,15 @@ fun reportCard(report: WeekReport): Bitmap {
     text("Freedom gained: ${report.freeMinutes / 60} h ${report.freeMinutes % 60} min", 64f, cream, 90f)
     text(report.comment, 72f, gold, 0f, bold = true)
     y = 1760f
-    text("SkipWise", 46f, cream, 0f, bold = true)
+    text("SkipWise", 46f, cream, 4f, bold = true)
+    text("Get it free: $INVITE", 38f, cream, 0f)
     return bitmap
 }
 
 /** The QR code with a line under it, so a friend who gets it as a picture knows what to do. */
 fun qrCard(text: String, title: String): Bitmap? {
     val qr = qrBitmap(text) ?: return null
-    val card = Bitmap.createBitmap(qr.width, qr.height + 130, Bitmap.Config.ARGB_8888)
+    val card = Bitmap.createBitmap(qr.width, qr.height + 175, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(card)
     canvas.drawColor(Color.WHITE)
     canvas.drawBitmap(qr, 0f, 0f, null)
@@ -157,6 +161,7 @@ fun qrCard(text: String, title: String): Bitmap? {
     }
     line(title, 44f, 0xFF1F4D3A.toInt(), qr.height + 20f)
     line("In SkipWise, tap Scan and choose this picture", 32f, 0xFF5D6163.toInt(), qr.height + 75f)
+    line("No app yet? Get it free: $INVITE", 32f, 0xFF5D6163.toInt(), qr.height + 125f)
     return card
 }
 
@@ -191,6 +196,7 @@ fun shareImage(context: Context, picture: Bitmap, name: String) {
     file.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
     val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri)
+        .putExtra(Intent.EXTRA_TEXT, "Get SkipWise free: https://$INVITE")
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     context.startActivity(Intent.createChooser(send, null))
 }
