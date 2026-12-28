@@ -40,6 +40,12 @@ fun Routine.student(name: String, today: LocalDate) = Student(
     marks.filter { it.status == Status.CANCELLED }.map { Triple(it.course, it.date, it.start) }.toSet(),
 )
 
+/** Every class from [from] to [to], as cancelled. */
+fun Routine.classesBetween(from: LocalDate, to: LocalDate): List<Mark> =
+    generateSequence(from) { it.plusDays(1) }.takeWhile { it <= to }.flatMap { date ->
+        slots.filter { it.isOn(date) }.map { Mark(it.course, date.toEpochDay(), it.start, Status.CANCELLED) }
+    }.toList()
+
 data class Holiday(val date: LocalDate, val missed: List<Slot>, val daysOff: Int)
 
 /** The best days to skip in the next two months: most days off in a row for the fewest classes. */
@@ -74,11 +80,13 @@ fun worthGoing(student: Student, date: LocalDate, travelEachWay: Int): String? {
 
 /** Warns when a class is often cancelled, judged by its last six times. */
 fun cancelWarning(slot: Slot, marks: List<Mark>, today: LocalDate): String? {
-    val recent = marks.filter { it.date < today.toEpochDay() && LocalDate.ofEpochDay(it.date).dayOfWeek.value == slot.day }
-        .groupBy { it.date }.toSortedMap(reverseOrder()).values
-        // A holiday cancels everything and says nothing about this class
-        .filterNot { day -> day.size > 1 && day.all { it.status == Status.CANCELLED } }
-        .mapNotNull { day -> day.find { it.course == slot.course && it.start == slot.start } }
+    val days = marks.filter { it.date < today.toEpochDay() }.groupBy { it.date }
+    fun allCancelled(date: Long) = days[date]?.all { it.status == Status.CANCELLED } == true
+    val recent = days.toSortedMap(reverseOrder())
+        .filterKeys { LocalDate.ofEpochDay(it).dayOfWeek.value == slot.day }
+        // A holiday cancels everything and says nothing about this class. A day with one class needs a cancelled neighbour to tell
+        .filterNot { (date, day) -> allCancelled(date) && (day.size > 1 || allCancelled(date - 1) || allCancelled(date + 1)) }
+        .values.mapNotNull { day -> day.find { it.course == slot.course && it.start == slot.start } }
         .take(6)
     val cancelled = recent.count { it.status == Status.CANCELLED }
     return if (recent.size >= 3 && cancelled * 2 >= recent.size)

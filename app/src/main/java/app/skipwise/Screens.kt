@@ -36,6 +36,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DateRangePicker
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -45,6 +48,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -102,9 +106,9 @@ val screenPadding = PaddingValues(20.dp, 16.dp, 20.dp, 32.dp)
 fun Int.asTime(): String = "%d:%02d %s".format(Locale.ENGLISH, (this / 60 + 11) % 12 + 1, this % 60, if (this < 720) "am" else "pm")
 private fun Slot.hours() = "${start.asTime()} – ${end.asTime()}"
 
-/** The latest marks for a course, oldest first. */
+/** The latest marks for a course, oldest first. Leaves out holidays still to come. */
 private fun Routine.register(course: String) =
-    marks.filter { it.course == course }.sortedWith(compareBy({ it.date }, { it.start })).takeLast(10).map { it.status }
+    marks.filter { it.course == course && it.date <= LocalDate.now().toEpochDay() }.sortedWith(compareBy({ it.date }, { it.start })).takeLast(10).map { it.status }
 
 @Composable
 fun WelcomeScreen(importing: ImportActions) {
@@ -143,9 +147,11 @@ fun TodayScreen(
     onPhoto: ((String) -> Unit)?, // null when this phone can't save board photos
     travel: Int = 0,
     onAbout: () -> Unit = {},
+    onHoliday: (List<Mark>, Boolean) -> Unit = { _, _ -> },
     update: @Composable () -> Unit = {},
 ) {
     var choosing by rememberSaveable { mutableStateOf(false) }
+    var holiday by rememberSaveable { mutableStateOf(false) }
     // Goes by the routine. A different choice lasts until the next class
     val byTime = routine.classAt(now)?.course
     var chosen by rememberSaveable(byTime, now.toLocalDate().toEpochDay()) { mutableStateOf<String?>(null) }
@@ -220,11 +226,58 @@ fun TodayScreen(
         if (classes.any { routine.statusOf(it, date) != Status.CANCELLED }) item {
             TextButton({ onMark(classes, date, Status.CANCELLED) }, Modifier.fillMaxWidth()) { Text("Holiday, cancel all classes") }
         }
+        item { TextButton({ holiday = true }, Modifier.fillMaxWidth()) { Text("Holiday of several days") } }
+    }
+    if (holiday) HolidayDialog(routine, date, { holiday = false }) { marks, cancel ->
+        holiday = false
+        onHoliday(marks, cancel)
     }
     if (choosing && onPhoto != null) ChoiceDialog("Which subject?", routine.courses, { choosing = false }) {
         choosing = false
         chosen = routine.courses[it]
         onPhoto(routine.courses[it])
+    }
+}
+
+/** Cancels every class between two dates. When they're all cancelled already, it puts them back. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HolidayDialog(routine: Routine, date: LocalDate, onDismiss: () -> Unit, onSave: (List<Mark>, Boolean) -> Unit) {
+    // The picker counts in UTC, whatever the phone's timezone
+    fun Long.asDate() = LocalDate.ofEpochDay(Math.floorDiv(this, 86_400_000L))
+    val state = rememberDateRangePickerState(initialDisplayedMonthMillis = date.toEpochDay() * 86_400_000L)
+    val from = state.selectedStartDateMillis?.asDate()
+    val to = state.selectedEndDateMillis?.asDate()
+    val classes = if (from != null && to != null) routine.classesBetween(from, to) else emptyList()
+    val statuses = remember(routine) { routine.marks.associate { Triple(it.course, it.date, it.start) to it.status } }
+    fun statusOf(mark: Mark) = statuses[Triple(mark.course, mark.date, mark.start)]
+    // Classes already marked as went or skipped did happen, so they stay
+    val open = classes.filter { statusOf(it) == null }
+    val cancelled = classes.filter { statusOf(it) == Status.CANCELLED }
+    val putBack = open.isEmpty() && cancelled.isNotEmpty()
+    fun count(n: Int) = if (n == 1) "1 class" else "$n classes"
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton({ onSave(if (putBack) cancelled else open, !putBack) }, enabled = putBack || open.isNotEmpty()) {
+                Text(if (putBack) "Put ${count(cancelled.size)} back" else if (open.isEmpty()) "Cancel classes" else "Cancel ${count(open.size)}")
+            }
+        },
+        dismissButton = { TextButton(onDismiss) { Text("Close") } },
+    ) {
+        DateRangePicker(state, Modifier.weight(1f), showModeToggle = false,
+            title = { Text("Holiday of several days", Modifier.padding(24.dp, 20.dp, 24.dp, 0.dp), style = MaterialTheme.typography.titleLarge) },
+            headline = {
+                Text(
+                    when {
+                        from == null -> "Tap the first day off"
+                        to == null -> "Now tap the last day off"
+                        classes.isEmpty() -> "No classes on those days"
+                        putBack -> "These classes are cancelled already"
+                        open.isEmpty() -> "You've marked all of these classes already"
+                        else -> "${from.format(dayAndMonth)} to ${to.format(dayAndMonth)}"
+                    }, Modifier.padding(24.dp, 8.dp, 24.dp, 12.dp), style = MaterialTheme.typography.bodyMedium, color = quietText)
+            })
     }
 }
 

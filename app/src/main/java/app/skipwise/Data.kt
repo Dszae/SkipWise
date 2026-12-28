@@ -57,7 +57,7 @@ interface RoutineDao {
     @Query("SELECT * FROM baselines") fun baselines(): Flow<List<Baseline>>
     @Query("SELECT * FROM baselines") suspend fun baselinesNow(): List<Baseline>
     @Upsert suspend fun mark(marks: List<Mark>)
-    @Delete suspend fun unmark(mark: Mark)
+    @Delete suspend fun unmark(marks: List<Mark>)
     @Upsert suspend fun setBaseline(baseline: Baseline)
     @Insert suspend fun insertSlots(slots: List<Slot>)
     @Query("DELETE FROM slots") suspend fun clearSlots()

@@ -179,8 +179,12 @@ class RoutineViewModel(private val app: Application) : AndroidViewModel(app) {
 
     /** Null clears the mark. */
     fun mark(slots: List<Slot>, date: LocalDate, status: Status?) {
-        val marks = slots.map { Mark(it.course, date.toEpochDay(), it.start, status ?: Status.WENT) }
-        viewModelScope.launch { if (status == null) marks.forEach { dao.unmark(it) } else dao.mark(marks) }
+        setMarks(slots.map { Mark(it.course, date.toEpochDay(), it.start, status ?: Status.WENT) }, status != null)
+    }
+
+    /** Saves the marks, or removes them. */
+    fun setMarks(marks: List<Mark>, keep: Boolean) {
+        viewModelScope.launch { if (keep) dao.mark(marks) else dao.unmark(marks) }
     }
 
     fun loadPhotos() {

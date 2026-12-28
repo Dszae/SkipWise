@@ -26,6 +26,7 @@ A calendar tells you when class is. SkipWise tells you "5 skips left" or "Go. Sk
 
 - **An answer for every class**, based on your college's minimum attendance. Theory and practical are counted separately, and cancelled classes don't count.
 - **Reminders** 15 minutes before class, with the answer. When class ends it asks if you went, and you can reply from the notification.
+- **Long holidays** such as Dashain: pick the first and last day, and every class between them is cancelled.
 - **Cancellation warnings** for classes that often don't happen: "Cancelled 4 of the last 6 Fridays. Check before you leave home."
 
 **Keep the notes**

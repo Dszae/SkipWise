@@ -86,6 +86,23 @@ class PlanLogicTest {
         assertNull(cancelWarning(slot, marks(4, Status.CANCELLED), sunday))
     }
 
+    @Test fun longHolidays() {
+        val routine = Routine(slots)
+        val days = (0L..20L).map(sunday::plusDays)
+        val marks = routine.classesBetween(sunday, sunday.plusDays(20))
+        assertEquals(days.sumOf { d -> slots.count { it.isOn(d) } }, marks.size)
+        assertEquals(emptyList<Mark>(), routine.classesBetween(sunday, sunday.minusDays(1)))
+        assertEquals(emptyList<Slot>(), days.flatMap(routine.copy(marks = marks).student("", sunday.minusDays(1))::classesOn))
+
+        // Three weeks off say nothing about a class that has its day to itself. The same class called off alone does
+        val alone = Slot(subject = "Physics", day = 3, start = 600, end = 660)
+        val daily = (1..5).filter { it != 3 }.map { Slot(subject = "Maths", day = it, start = 600, end = 660) }
+        val off = Routine(daily + alone).classesBetween(sunday, sunday.plusDays(20))
+        assertNull(cancelWarning(alone, off, sunday.plusDays(21)))
+        assertEquals("Cancelled 3 of the last 3 Wednesdays. Check before you leave home.",
+            cancelWarning(alone, off.filter { it.course == "Physics" }, sunday.plusDays(21)))
+    }
+
     @Test fun codesSurviveTheTripAndRejectJunk() {
         val me = student("Asha\tK", 17, 20)
         val friend = ShareCode.read(ShareCode.write(me, withAttendance = true))!!

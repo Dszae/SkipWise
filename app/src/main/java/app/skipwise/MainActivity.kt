@@ -180,7 +180,7 @@ fun App(vm: RoutineViewModel) {
             }) { padding ->
                 Crossfade(tab, Modifier.padding(padding), tween(160), label = "tab") { shown ->
                     when (Screen.entries[shown]) {
-                        Screen.Today -> TodayScreen(routine, now, vm::mark, takePhoto.takeIf { boardsSupported }, vm.travel, { about = true }) {
+                        Screen.Today -> TodayScreen(routine, now, vm::mark, takePhoto.takeIf { boardsSupported }, vm.travel, { about = true }, vm::setMarks) {
                             vm.update?.let { UpdateBanner(it.version, vm.updateProgress, vm::installUpdate) }
                         }
                         Screen.Plan -> PlanScreen(routine, now.toLocalDate(), vm.name, vm.travel, vm.friends, PlanActions(
