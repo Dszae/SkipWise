@@ -2,6 +2,7 @@ package app.skipwise
 
 import android.app.Application
 import android.content.Context
+import android.database.SQLException
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.runtime.getValue
@@ -307,6 +308,55 @@ class RoutineViewModel(private val app: Application) : AndroidViewModel(app) {
     fun changeTravel(minutes: Int) {
         app.prefs().edit { putInt("travel", minutes) }
         travel = minutes
+    }
+
+    fun saveBackup(uri: Uri) {
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    Backup(LocalDate.now(), dao.slotsNow(), dao.marksNow(), dao.baselinesNow(), app.minPercent(), travel, name,
+                        friendCodes.all.values.map { it.toString() }).save(app, uri)
+                }
+                message = "Your backup is saved. Keep a copy off this phone, such as in Google Drive or a message to yourself."
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) { // file apps throw all sorts
+                message = "The backup wasn't saved. Try another folder."
+            }
+        }
+    }
+
+    /** A backup that's been read and waits for the user to agree. */
+    var restoring by mutableStateOf<Backup?>(null)
+
+    fun openBackup(uri: Uri) {
+        viewModelScope.launch {
+            restoring = withContext(Dispatchers.IO) { runCatching { Backup.load(app, uri) }.getOrNull() }
+            if (restoring == null) message = "I couldn't read that file. It isn't a SkipWise backup, it's damaged, or a newer version made it."
+        }
+    }
+
+    fun restore() {
+        val backup = restoring ?: return
+        restoring = null
+        viewModelScope.launch {
+            try {
+                dao.restore(backup)
+            } catch (e: SQLException) {
+                message = "The backup couldn't be restored. Check that there's free storage. Nothing was changed."
+                return@launch
+            }
+            setMinPercent(backup.minPercent)
+            changeTravel(backup.travel)
+            rename(backup.name)
+            friendCodes.edit {
+                clear()
+                for (code in backup.friends) ShareCode.read(code)?.let { putString(it.name, code) }
+            }
+            friends = readFriends()
+            Reminders.schedule(app)
+            message = "Your backup is restored."
+        }
     }
 
     fun setBaseline(baseline: Baseline) { viewModelScope.launch { dao.setBaseline(baseline) } }

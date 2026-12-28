@@ -90,12 +90,13 @@ object ShareCode {
         require(n < if (part.length == 3) 65536 else 256)
         if (part.length == 3) listOf((n / 256).toByte(), n.toByte()) else listOf(n.toByte())
     }.toByteArray()
+}
 
-    private fun java.io.InputStream.readFully(into: ByteArray): Int {
-        var size = 0
-        while (size < into.size) { val n = read(into, size, into.size - size); if (n < 0) break; size += n }
-        return size
-    }
+/** Fills [into] as far as the stream goes. Returns the bytes read. */
+fun java.io.InputStream.readFully(into: ByteArray): Int {
+    var size = 0
+    while (size < into.size) { val n = read(into, size, into.size - size); if (n < 0) break; size += n }
+    return size
 }
 
 /** Null when there's too much to fit in one code. */

@@ -61,11 +61,24 @@ interface RoutineDao {
     @Upsert suspend fun setBaseline(baseline: Baseline)
     @Insert suspend fun insertSlots(slots: List<Slot>)
     @Query("DELETE FROM slots") suspend fun clearSlots()
+    @Query("DELETE FROM marks") suspend fun clearMarks()
+    @Query("DELETE FROM baselines") suspend fun clearBaselines()
+    @Upsert suspend fun setBaselines(baselines: List<Baseline>)
 
     @Transaction
     suspend fun replaceSlots(slots: List<Slot>) {
         clearSlots()
         insertSlots(slots.map { it.copy(id = 0) })
+    }
+
+    /** All or nothing, so a failure leaves the old attendance in place. */
+    @Transaction
+    suspend fun restore(backup: Backup) {
+        clearMarks()
+        clearBaselines()
+        replaceSlots(backup.slots)
+        mark(backup.marks)
+        setBaselines(backup.baselines)
     }
 }
 

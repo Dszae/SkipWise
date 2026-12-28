@@ -38,7 +38,13 @@ android {
         compose = true
         buildConfig = true
     }
-    testOptions { unitTests.isIncludeAndroidResources = true }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            it.setForkEvery(1) // a second test that opens the whole app in one process never gets past loading
+            it.maxParallelForks = 2
+        }
+    }
 }
 
 dependencies {

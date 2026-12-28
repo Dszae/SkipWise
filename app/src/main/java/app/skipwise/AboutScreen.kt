@@ -34,6 +34,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 private const val REPO = "https://github.com/Dszae/SkipWise"
 
@@ -73,7 +75,7 @@ private val news = listOf(
 )
 
 @Composable
-fun AboutScreen(version: String, updateReady: Boolean, onBack: () -> Unit, onCheck: () -> Unit, sending: Boolean, onReport: (String, String, () -> Unit) -> Unit, onOpen: (String) -> Unit) {
+fun AboutScreen(version: String, updateReady: Boolean, onBack: () -> Unit, onCheck: () -> Unit, onBackup: () -> Unit, onRestore: () -> Unit, sending: Boolean, onReport: (String, String, () -> Unit) -> Unit, onOpen: (String) -> Unit) {
     var page by rememberSaveable { mutableStateOf("") }
     when (page) {
         "news" -> return WhatsNewScreen { page = "" }
@@ -84,6 +86,15 @@ fun AboutScreen(version: String, updateReady: Boolean, onBack: () -> Unit, onChe
         if (BuildConfig.SELF_UPDATE) Panel {
             LinkRow(if (updateReady) "An update is ready on Today" else "Check for updates", onClick = if (updateReady) onBack else onCheck)
         }
+
+        SectionTitle("Backup")
+        Panel {
+            LinkRow("Save a backup", onBackup)
+            Hairline()
+            LinkRow("Restore a backup", onRestore)
+        }
+        Text("One file with your routine, attendance, settings and friends' codes. Save one before you change phones or reinstall SkipWise. Board photos stay in your gallery, but SkipWise can't show the old ones after a reinstall.",
+            style = MaterialTheme.typography.bodySmall, color = quietText)
 
         SectionTitle("Developer")
         Panel {
@@ -163,6 +174,19 @@ private fun LinkRow(text: String, onClick: () -> Unit) = Row(
     Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
     Icon(painterResource(R.drawable.ic_next), null, Modifier.size(18.dp), tint = quietText)
 }
+
+@Composable
+fun RestoreDialog(backup: Backup, replaces: Boolean, onDismiss: () -> Unit, onRestore: () -> Unit) = AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text("Restore this backup?", style = MaterialTheme.typography.titleLarge) },
+    text = {
+        Text("Saved on ${backup.saved.format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH))}. " +
+            "Classes a week: ${backup.slots.size}. Marked so far: ${backup.marks.size}." +
+            if (replaces) "\n\nIt replaces the routine and attendance in the app now. You can't undo this." else "")
+    },
+    confirmButton = { TextButton(onRestore) { Text(if (replaces) "Replace" else "Restore") } },
+    dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+)
 
 @Composable
 fun UpdateAlert(version: String, onLater: () -> Unit, onUpdate: () -> Unit) = AlertDialog(

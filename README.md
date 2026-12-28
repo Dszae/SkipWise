@@ -36,6 +36,7 @@ A calendar tells you when class is. SkipWise tells you "5 skips left" or "Go. Sk
 **Set up fast**
 
 - Import your routine from an `.ics` file, a photo of the timetable, or a classmate's QR code.
+- Save a backup file and restore it on a new phone, from the **i** on Today.
 - Updates arrive inside the app: it tells you when a new version is ready, and you tap Update.
 
 ## Install
@@ -48,7 +49,7 @@ SkipWise is new and has had little testing on real phones. If something breaks, 
 
 ## Privacy
 
-There's no account and no tracking. SkipWise goes online only to get updates from GitHub, and to send a problem report through the developer's website when you write one, and it's built so Google's photo reading library can't send usage statistics. Your attendance leaves the phone only if you show someone your Gang bunk code, share a report, or have Android's backup turned on. Board photos sit in your gallery, so your gallery app may back them up.
+There's no account and no tracking. SkipWise goes online only to get updates from GitHub, and to send a problem report through the developer's website when you write one, and it's built so Google's photo reading library can't send usage statistics. Your attendance leaves the phone only if you show someone your Gang bunk code, share a report, save a backup somewhere else, or have Android's backup turned on. Board photos sit in your gallery, so your gallery app may back them up.
 
 ## Nepali dates
 

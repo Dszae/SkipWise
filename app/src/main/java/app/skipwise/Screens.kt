@@ -85,7 +85,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-class ImportActions(val ics: () -> Unit, val photo: () -> Unit, val byHand: () -> Unit, val scan: () -> Unit)
+class ImportActions(val ics: () -> Unit, val photo: () -> Unit, val byHand: () -> Unit, val scan: () -> Unit, val restore: () -> Unit)
 
 val Status.label get() = when (this) {
     Status.WENT -> "Went"
@@ -127,6 +127,7 @@ fun WelcomeScreen(importing: ImportActions) {
             Modifier.padding(bottom = 12.dp), style = MaterialTheme.typography.bodyLarge, color = quietText)
         MainButton("Import .ics file", Modifier.fillMaxWidth(), onClick = importing.ics)
         SideButton("Use a photo, QR code or type it in", Modifier.fillMaxWidth()) { choosing = true }
+        TextButton(importing.restore, Modifier.fillMaxWidth()) { Text("Restore a backup") }
     }
     if (choosing) ChoiceDialog("Add your routine", listOf("Photo of the timetable", "Scan a classmate's code", "Type it in"), { choosing = false }) {
         choosing = false

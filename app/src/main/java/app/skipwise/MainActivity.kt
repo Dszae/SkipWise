@@ -86,6 +86,8 @@ fun App(vm: RoutineViewModel) {
     var about by rememberSaveable { mutableStateOf(false) }
 
     val pickIcs = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::importIcs) }
+    val pickBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::openBackup) }
+    val makeBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let(vm::saveBackup) }
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let(vm::importPhoto) }
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     val context = LocalContext.current
@@ -126,6 +128,7 @@ fun App(vm: RoutineViewModel) {
         photo = { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
         byHand = { vm.drafts = routine?.slots.orEmpty() },
         scan = { scanning = true },
+        restore = { pickBackup.launch(arrayOf("*/*")) },
     )
     val scanWithCamera: () -> Unit = {
         GmsBarcodeScanning.getClient(context,
@@ -151,7 +154,8 @@ fun App(vm: RoutineViewModel) {
             },
         )
         routine.slots.isEmpty() -> WelcomeScreen(importing)
-        about -> AboutScreen(vm.version, vm.update != null, { about = false }, { vm.checkForUpdate() }, vm.sending, vm::report) {
+        about -> AboutScreen(vm.version, vm.update != null, { about = false }, { vm.checkForUpdate() },
+            { makeBackup.launch("SkipWise backup ${now.toLocalDate()}.json") }, importing.restore, vm.sending, vm::report) {
             try {
                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it)))
             } catch (e: ActivityNotFoundException) {
@@ -217,6 +221,14 @@ fun App(vm: RoutineViewModel) {
     if (scanning) ChoiceDialog("Scan a code", listOf("Use the camera", "Choose a picture"), { scanning = false }) {
         scanning = false
         if (it == 0) scanWithCamera() else pickCode.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
+
+    vm.restoring?.let { backup ->
+        RestoreDialog(backup, replaces = routine?.slots?.isNotEmpty() == true, { vm.restoring = null }) {
+            vm.restore()
+            // A fresh install hasn't been allowed to send reminders yet
+            if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 
     vm.message?.let { message ->
