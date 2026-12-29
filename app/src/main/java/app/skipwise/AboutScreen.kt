@@ -40,6 +40,12 @@ import java.util.Locale
 private const val REPO = "https://github.com/Dszae/SkipWise"
 
 private val news = listOf(
+    "1.13" to listOf(
+        "Classes on Nepal's public holidays are cancelled for you, every year, on phones set to Nepal's time. If your college has class anyway, tap Cancelled on Today to put it back",
+        "Today names the holiday, including ones only for some places, such as Holi and Indra Jatra. Those don't cancel classes",
+        "Today tells you when a class from the last two weeks isn't marked, and takes you to it",
+        "Nepali dates no longer stop at 2085",
+    ),
     "1.12" to listOf(
         "Exams and assignments, with a countdown on Today and reminders the evening before and that morning. Add them in Plan",
         "Exam days are never suggested for skipping",
