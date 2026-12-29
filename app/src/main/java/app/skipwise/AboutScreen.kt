@@ -40,6 +40,17 @@ import java.util.Locale
 private const val REPO = "https://github.com/Dszae/SkipWise"
 
 private val news = listOf(
+    "1.14" to listOf(
+        "The Photos tab is now Notes. Every class has a page for notes, files, board photos and assignments, and skipped classes wait there until you've caught up",
+        "Share a class with a QR code or send it with its files. Your attendance isn't included",
+        "Revision sheets and flashcards from the formulas and definitions in your notes and board photos",
+        "Correct the words read from a board photo, and add tags and bookmarks",
+        "Tap a subject in Attendance to try out missing or attending the classes left",
+        "Importing a routine again shows what changed, and you choose what to keep",
+        "Semester activity, at the bottom of Today, maps your classes and study time day by day",
+        "Mark assignments as done, which stops their reminders",
+        "Today tells you when notifications are off or your phone may hold back reminders",
+    ),
     "1.13" to listOf(
         "Classes on Nepal's public holidays are cancelled for you, every year, on phones set to Nepal's time. If your college has class anyway, tap Cancelled on Today to put it back",
         "Today names the holiday, including ones only for some places, such as Holi and Indra Jatra. Those don't cancel classes",
