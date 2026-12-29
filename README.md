@@ -67,7 +67,7 @@ Some college systems export `.ics` files with Bikram Sambat dates written as if 
 - Board search reads printed and neat English writing. Messy handwriting and Nepali text usually won't be found.
 - Version 1.3 and older can't update themselves. Install 1.4 from this page once, and later updates come through the app.
 - Scanning QR codes with the camera uses Google Play services, which may need internet the first time.
-- Some phones, Xiaomi among them, stop background apps to save battery, which can delay reminders. Turn off battery saving for SkipWise if that happens.
+- Some phones, Xiaomi among them, stop background apps to save battery, which can delay reminders. Today tells you when that happens, or when notifications are off, and opens the right setting.
 
 ## Build it
 

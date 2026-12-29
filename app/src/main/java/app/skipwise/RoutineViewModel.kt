@@ -90,12 +90,25 @@ class RoutineViewModel(private val app: Application) : AndroidViewModel(app) {
     val version = Updates.installed(app)
 
     init {
-        viewModelScope.launch { Reminders.schedule(app) }
         viewModelScope.launch { changes.collect { NextClassWidget.refresh(app) } }
         Updates.scheduleChecks(app)
     }
 
-    fun opened() { if (Updates.checkIsDue(app)) checkForUpdate(quietly = true) }
+    /** Sets the reminder again each time, because some phones drop it when they stop the app. */
+    fun opened() {
+        viewModelScope.launch { Reminders.schedule(app); checkReminders() }
+        if (Updates.checkIsDue(app)) checkForUpdate(quietly = true)
+    }
+
+    var reminderProblem by mutableStateOf<ReminderProblem?>(null)
+        private set
+
+    fun checkReminders() { reminderProblem = Reminders.problem(app) }
+
+    fun dismissReminderProblem() {
+        Reminders.dismissProblem(app)
+        checkReminders()
+    }
 
     var updateAlert by mutableStateOf(update?.let { Updates.shouldAlert(app, it) } == true)
         private set

@@ -17,7 +17,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -190,7 +192,21 @@ fun App(vm: RoutineViewModel) {
                     when (Screen.entries[shown]) {
                         Screen.Today -> TodayScreen(routine, now, vm::mark, takePhoto.takeIf { boardsSupported }, vm.travel, { about = true }, vm::setMarks,
                             onDeadline = { deadlineId = it.id }) {
-                            vm.update?.let { UpdateBanner(it.version, vm.updateProgress, vm::installUpdate) }
+                            // On every return, as this is changed in the phone's settings
+                            LifecycleResumeEffect(Unit) { vm.checkReminders(); onPauseOrDispose {} }
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                vm.update?.let { UpdateBanner(it.version, vm.updateProgress, vm::installUpdate) }
+                                vm.reminderProblem?.let { problem ->
+                                    ReminderBanner(problem, vm::dismissReminderProblem) {
+                                        try {
+                                            context.startActivity(Reminders.fix(context, problem))
+                                        } catch (e: ActivityNotFoundException) {
+                                            vm.message = "Open your phone's settings, find SkipWise under Apps, and allow notifications and background activity."
+                                        }
+                                        if (problem != ReminderProblem.OFF) vm.dismissReminderProblem()
+                                    }
+                                }
+                            }
                         }
                         Screen.Plan -> PlanScreen(routine, now.toLocalDate(), vm.name, vm.travel, vm.friends, PlanActions(
                             setName = vm::rename, setTravel = vm::changeTravel, scan = importing.scan, removeFriend = vm::removeFriend,

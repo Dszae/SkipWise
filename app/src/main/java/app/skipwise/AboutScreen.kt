@@ -224,3 +224,14 @@ fun UpdateBanner(version: String, progress: Int?, onUpdate: () -> Unit) = Panel 
         TextButton(onUpdate, enabled = progress == null) { Text("Update") }
     }
 }
+
+@Composable
+fun ReminderBanner(problem: ReminderProblem, onLater: () -> Unit, onFix: () -> Unit) = Panel {
+    Column(Modifier.padding(16.dp, 12.dp, 8.dp, 4.dp)) {
+        Text(problem.text, Modifier.padding(end = 8.dp), style = MaterialTheme.typography.bodyMedium)
+        Row(Modifier.align(Alignment.End)) {
+            if (problem != ReminderProblem.OFF) TextButton(onLater) { Text("Not now") }
+            TextButton(onFix) { Text(problem.fix) }
+        }
+    }
+}
