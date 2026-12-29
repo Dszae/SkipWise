@@ -113,7 +113,7 @@ fun AboutScreen(version: String, updateReady: Boolean, onBack: () -> Unit, onChe
             Hairline()
             LinkRow("Restore a backup", onRestore)
         }
-        Text("One file with your routine, attendance, exams, settings and friends' codes. Save one before you change phones or reinstall SkipWise. Board photos stay in your gallery, but SkipWise can't show the old ones after a reinstall.",
+        Text("One file with your routine, attendance, exams, class notes, study time, settings and friends' codes. Save one before you change phones or reinstall SkipWise. Files attached to classes aren't in it. Board photos stay in your gallery, but SkipWise can't show the old ones after a reinstall.",
             style = MaterialTheme.typography.bodySmall, color = quietText)
 
         SectionTitle("Developer")

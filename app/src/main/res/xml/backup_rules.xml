@@ -1,0 +1,4 @@
+<!-- Android stops backing the app up at all past 25 MB, so attached files would cost people their attendance -->
+<full-backup-content>
+    <exclude domain="file" path="materials/" />
+</full-backup-content>

@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.io.IOException
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -37,6 +38,8 @@ data class Routine(
     val baselines: List<Baseline> = emptyList(),
     val minPercent: Int = DEFAULT_MIN_PERCENT,
     val deadlines: List<Deadline> = emptyList(),
+    val lessons: List<Lesson> = emptyList(),
+    val sessions: List<Session> = emptyList(),
 ) {
     val courses get() = slots.map { it.course }.distinct().sorted()
     fun tally(course: String) = tally(course, marks, baselines)
@@ -57,13 +60,28 @@ class RoutineViewModel(private val app: Application) : AndroidViewModel(app) {
     private val dao = RoutineDb.get(app).dao()
     private val minPercent = MutableStateFlow(app.minPercent())
 
-    private val changes = combine(dao.slots(), dao.marks(), dao.baselines(), minPercent, dao.deadlines(), ::Routine)
+    private val changes = combine(
+        combine(dao.slots(), dao.marks(), dao.baselines(), minPercent, dao.deadlines()) { slots, marks, baselines, min, deadlines -> Routine(slots, marks, baselines, min, deadlines) },
+        dao.lessons(), dao.sessions(),
+    ) { routine, lessons, sessions -> routine.copy(lessons = lessons, sessions = sessions) }
 
     /** Null until the database has loaded, so the empty screen doesn't flash. */
     val routine = changes.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     /** Classes being checked before they replace the saved routine. */
     var drafts by mutableStateOf<List<Slot>?>(null)
+        private set
+    /** Whether the drafts came from somewhere else, so they're compared with the saved routine first. */
+    var imported by mutableStateOf(false)
+        private set
+
+    fun review(slots: List<Slot>?, imported: Boolean) {
+        drafts = slots
+        this.imported = imported
+    }
+
+    fun changeDrafts(slots: List<Slot>) { drafts = slots }
+
     var message by mutableStateOf<String?>(null)
     var busy by mutableStateOf(false)
         private set
@@ -74,6 +92,65 @@ class RoutineViewModel(private val app: Application) : AndroidViewModel(app) {
     var boardTexts by mutableStateOf<Map<String, String>>(emptyMap())
         private set
     private var reading: Job? = null
+    private val boardTags = app.getSharedPreferences("boardTags", Context.MODE_PRIVATE)
+
+    fun tagPhoto(photo: BoardPhoto, tags: Set<String>) {
+        boardTags.edit { if (tags.isEmpty()) remove(photo.name) else putStringSet(photo.name, tags) }
+        photos = photos.map { if (it.name == photo.name) it.copy(tags = tags) else it }
+    }
+
+    /** Replaces the words read from a photo with the user's own. */
+    fun correctBoard(photo: BoardPhoto, text: String) {
+        app.getSharedPreferences("boardText", Context.MODE_PRIVATE).edit { putString(photo.name, text) }
+        boardTexts = boardTexts + (photo.name to text)
+    }
+
+    private val materials = Materials(app)
+    var files by mutableStateOf<Map<String, List<File>>>(emptyMap())
+        private set
+
+    fun loadFiles() { viewModelScope.launch { files = withContext(Dispatchers.IO) { materials.all() } } }
+
+    fun attach(lesson: Lesson, uris: List<Uri>) {
+        viewModelScope.launch {
+            val problems = withContext(Dispatchers.IO) {
+                uris.mapNotNull { uri ->
+                    try {
+                        materials.add(lesson, uri)
+                        null
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) { // file apps throw all sorts
+                        if (e is BadFile) e.message else "A file couldn't be attached. Check that there's free storage."
+                    }
+                }.distinct()
+            }
+            if (problems.isNotEmpty()) message = problems.joinToString("\n\n")
+            loadFiles()
+        }
+    }
+
+    fun removeFile(file: File) {
+        viewModelScope.launch {
+            if (!withContext(Dispatchers.IO) { file.delete() }) message = "${file.name} couldn't be removed."
+            loadFiles()
+        }
+    }
+
+    fun saveLesson(lesson: Lesson) { viewModelScope.launch { dao.setLessons(listOf(lesson)) } }
+
+    fun addSession(session: Session) { viewModelScope.launch { dao.setSessions(listOf(session)) } }
+
+    fun removeSession(session: Session) { viewModelScope.launch { dao.removeSession(session) } }
+
+    /** What the user wants on the semester map. */
+    var activities by mutableStateOf(app.prefs().getStringSet("activities", null)?.let { names -> Activity.entries.filter { it.name in names }.toSet() } ?: Activity.entries.toSet())
+        private set
+
+    fun chooseActivities(chosen: Set<Activity>) {
+        app.prefs().edit { putStringSet("activities", chosen.map { it.name }.toSet()) }
+        activities = chosen
+    }
 
     private val friendCodes = app.getSharedPreferences("friends", Context.MODE_PRIVATE)
     var friends by mutableStateOf(readFriends())
@@ -173,7 +250,7 @@ class RoutineViewModel(private val app: Application) : AndroidViewModel(app) {
             busy = true
             try {
                 val found = withContext(Dispatchers.IO) { read() }
-                if (found.isEmpty()) message = failure else drafts = found
+                if (found.isEmpty()) message = failure else review(found, imported = true)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -184,8 +261,7 @@ class RoutineViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun saveDrafts() {
-        val slots = drafts ?: return
+    fun saveRoutine(slots: List<Slot>) {
         viewModelScope.launch {
             dao.replaceSlots(slots)
             drafts = null
@@ -205,7 +281,7 @@ class RoutineViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun loadPhotos() {
         viewModelScope.launch {
-            photos = withContext(Dispatchers.IO) { boards?.all().orEmpty() }
+            photos = withContext(Dispatchers.IO) { boards?.all().orEmpty().map { it.copy(tags = boardTags.getStringSet(it.name, null).orEmpty().toSet()) } }
             if (reading?.isActive != true) reading = viewModelScope.launch(Dispatchers.IO) { readBoards() }
         }
     }
@@ -255,8 +331,10 @@ class RoutineViewModel(private val app: Application) : AndroidViewModel(app) {
     fun deletePhoto(photo: BoardPhoto) {
         viewModelScope.launch {
             val deleted = withContext(Dispatchers.IO) { runCatching { boards!!.delete(photo) }.isSuccess }
-            if (deleted) app.getSharedPreferences("boardText", Context.MODE_PRIVATE).edit { remove(photo.name) }
-            else message = "SkipWise couldn't delete that photo. Try deleting it in your gallery."
+            if (deleted) {
+                app.getSharedPreferences("boardText", Context.MODE_PRIVATE).edit { remove(photo.name) }
+                boardTags.edit { remove(photo.name) }
+            } else message = "SkipWise couldn't delete that photo. Try deleting it in your gallery."
             loadPhotos()
         }
     }
@@ -284,12 +362,29 @@ class RoutineViewModel(private val app: Application) : AndroidViewModel(app) {
 
     private fun readFriends() = friendCodes.all.values.mapNotNull { ShareCode.read(it.toString()) }.sortedBy { it.name }
 
+    /** A class from a scanned code, waiting for the user to agree. */
+    var incoming by mutableStateOf<SharedLesson?>(null)
+
+    fun addIncoming() {
+        val shared = incoming ?: return
+        incoming = null
+        val routine = routine.value ?: return
+        viewModelScope.launch {
+            dao.setLessons(listOf(routine.merge(shared.lesson)))
+            dao.setDeadlines(shared.homework.filter { new -> routine.deadlines.none { it.title == new.title && it.subject == new.subject && it.date == new.date } })
+            Reminders.schedule(app)
+            message = "The notes are added. Find them in Notes, under ${shared.lesson.course}."
+        }
+    }
+
     /** A code with attendance adds a friend. One without is a routine to import. */
     fun useCode(code: String) {
         val student = ShareCode.read(code)
+        val lesson = ShareCode.readLesson(code)
         when {
+            lesson != null -> incoming = lesson
             student == null -> message = "That isn't a SkipWise code."
-            student.tallies.isEmpty() -> drafts = student.slots
+            student.tallies.isEmpty() -> review(student.slots, imported = true)
             student.name.isBlank() -> message = "That code has no name. Ask your friend to type theirs and show it again."
             else -> {
                 friendCodes.edit { putString(student.name, code) }
@@ -335,7 +430,7 @@ class RoutineViewModel(private val app: Application) : AndroidViewModel(app) {
             try {
                 withContext(Dispatchers.IO) {
                     Backup(LocalDate.now(), dao.slotsNow(), dao.marksNow(), dao.baselinesNow(), app.minPercent(), travel, name,
-                        friendCodes.all.values.map { it.toString() }, dao.deadlinesNow()).save(app, uri)
+                        friendCodes.all.values.map { it.toString() }, dao.deadlinesNow(), dao.lessonsNow(), dao.sessionsNow()).save(app, uri)
                 }
                 message = "Your backup is saved. Keep a copy off this phone, such as in Google Drive or a message to yourself."
             } catch (e: CancellationException) {

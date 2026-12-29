@@ -135,8 +135,8 @@ class UpdateAlertTest {
         waitFor("Import .ics file")
         val vm = ViewModelProvider(ui.activity)[RoutineViewModel::class.java]
         ui.runOnUiThread {
-            vm.drafts = Ics.parse(javaClass.getResource("/routine.ics")!!.readText())
-            vm.saveDrafts()
+            vm.review(Ics.parse(javaClass.getResource("/routine.ics")!!.readText()), imported = false)
+            vm.saveRoutine(vm.drafts!!)
         }
         waitFor("Update now")
         ui.onNodeWithText("Later").performClick()

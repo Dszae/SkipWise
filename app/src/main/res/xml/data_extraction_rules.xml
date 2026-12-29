@@ -1,0 +1,6 @@
+<!-- As in backup_rules.xml. Moving straight to a new phone has no such limit, so it takes the files too -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="materials/" />
+    </cloud-backup>
+</data-extraction-rules>

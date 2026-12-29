@@ -12,12 +12,21 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-data class BoardPhoto(val uri: Uri, val album: String, val name: String)
+data class BoardPhoto(val uri: Uri, val album: String, val name: String, val tags: Set<String> = emptySet()) {
+    /** From the name the app gave it. Null if it was renamed in the gallery. */
+    val taken: LocalDateTime? get() = Regex("""\d{4}-\d{2}-\d{2} \d{2}\.\d{2}\.\d{2}""").find(name)
+        ?.let { runCatching { LocalDateTime.parse(it.value, stamp) }.getOrNull() }
+}
 
-/** Photos whose subject or board text has every word of [query]. [texts] is keyed by photo name. */
+/** A tag every photo can have, for the ones to find again fast. */
+const val BOOKMARK = "Bookmarked"
+
+private val stamp = DateTimeFormatter.ofPattern("yyyy-MM-dd HH.mm.ss", Locale.ENGLISH)
+
+/** Photos whose subject, tags or board text have every word of [query]. [texts] is keyed by photo name. */
 fun List<BoardPhoto>.search(query: String, texts: Map<String, String>): List<BoardPhoto> {
     val words = query.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
-    return filter { photo -> "${photo.album} ${texts[photo.name].orEmpty()}".let { text -> words.all { text.contains(it, ignoreCase = true) } } }
+    return filter { photo -> "${photo.album} ${photo.tags.joinToString(" ")} ${texts[photo.name].orEmpty()}".let { text -> words.all { text.contains(it, ignoreCase = true) } } }
 }
 
 private const val ROOT = "Pictures/SkipWise/"
@@ -37,7 +46,6 @@ fun albumName(course: String) =
 class Boards(context: Context) {
     private val resolver = context.contentResolver
     private val images = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-    private val stamp = DateTimeFormatter.ofPattern("yyyy-MM-dd HH.mm.ss", Locale.ENGLISH)
 
     /** Makes an empty photo for the camera to fill. */
     fun create(course: String, now: LocalDateTime): Uri? = resolver.insert(images, contentValuesOf(

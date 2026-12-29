@@ -7,7 +7,7 @@ import org.json.JSONObject
 import java.io.IOException
 import java.time.LocalDate
 
-/** Everything SkipWise stores except board photos, which are in the phone's gallery. */
+/** Everything SkipWise stores except board photos, which are in the phone's gallery, and files attached to classes. */
 data class Backup(
     val saved: LocalDate,
     val slots: List<Slot>,
@@ -18,6 +18,8 @@ data class Backup(
     val name: String,
     val friends: List<String>, // their QR codes
     val deadlines: List<Deadline> = emptyList(),
+    val lessons: List<Lesson> = emptyList(),
+    val sessions: List<Session> = emptyList(),
 ) {
     fun write(): String = JSONObject()
         .put("skipwiseBackup", VERSION)
@@ -35,13 +37,19 @@ data class Backup(
             JSONObject().put("course", it.course).put("attended", it.attended).put("held", it.held)
         }))
         .put("deadlines", JSONArray(deadlines.map {
-            JSONObject().put("title", it.title).put("subject", it.subject).put("date", it.date).put("exam", it.exam)
+            JSONObject().put("title", it.title).put("subject", it.subject).put("date", it.date).put("exam", it.exam).put("done", it.done)
+        }))
+        .put("lessons", JSONArray(lessons.map {
+            JSONObject().put("course", it.course).put("date", it.date).put("start", it.start).put("notes", it.notes).put("done", it.done)
+        }))
+        .put("sessions", JSONArray(sessions.map {
+            JSONObject().put("date", it.date).put("kind", it.kind.name).put("subject", it.subject).put("minutes", it.minutes)
         }))
         .toString()
 
     companion object {
         private const val VERSION = 1
-        private const val MAX_BYTES = 5_000_000
+        private const val MAX_BYTES = 20_000_000
 
         /** Null unless the whole file is sound, so a damaged one never replaces good attendance. */
         fun read(text: String): Backup? = runCatching {
@@ -68,11 +76,21 @@ data class Backup(
             val friends = json.getJSONArray("friends").let { codes -> List(codes.length(), codes::getString) }
             // Backups made before 1.12 have none
             val deadlines = if (!json.has("deadlines")) emptyList() else list("deadlines") {
-                Deadline(title = it.getString("title"), subject = it.getString("subject"), date = it.getLong("date"), exam = it.getBoolean("exam"))
+                Deadline(title = it.getString("title"), subject = it.getString("subject"), date = it.getLong("date"), exam = it.getBoolean("exam"),
+                    done = it.optLong("done"))
             }
-            require(deadlines.all { it.date in days })
+            require(deadlines.all { it.date in days && it.done in days })
+            // Backups made before notes and study time have neither
+            val lessons = if (!json.has("lessons")) emptyList() else list("lessons") {
+                Lesson(it.getString("course"), it.getLong("date"), it.getInt("start"), it.getString("notes"), it.getBoolean("done"))
+            }
+            require(lessons.all { it.date in days && it.start in 0 until 1440 })
+            val sessions = if (!json.has("sessions")) emptyList() else list("sessions") {
+                Session(date = it.getLong("date"), kind = Activity.valueOf(it.getString("kind")), subject = it.getString("subject"), minutes = it.getInt("minutes"))
+            }
+            require(sessions.all { it.date in days && it.minutes in 1..1440 })
             Backup(LocalDate.ofEpochDay(saved), slots, marks, baselines, json.getInt("minPercent").coerceIn(50, 95),
-                json.getInt("travel").coerceIn(0, 120), json.getString("name").take(30), friends, deadlines)
+                json.getInt("travel").coerceIn(0, 120), json.getString("name").take(30), friends, deadlines, lessons, sessions)
         }.getOrNull()
 
         /** Null when the file isn't a backup. Any file can be picked, so a huge one isn't read whole. */

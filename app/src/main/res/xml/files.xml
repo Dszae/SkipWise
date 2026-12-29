@@ -1,3 +1,4 @@
 <paths>
     <cache-path name="report" path="report/" />
+    <files-path name="materials" path="materials/" />
 </paths>

@@ -59,7 +59,16 @@ data class Deadline(
     val subject: String = "",
     val date: Long,
     val exam: Boolean = true,
+    val done: Long = 0, // epoch day an assignment was finished, 0 = not yet
 )
+
+/** What was covered in one class. Keyed like [Mark], so it belongs to the class even if the routine changes. */
+@Entity(tableName = "lessons", primaryKeys = ["course", "date", "start"])
+data class Lesson(val course: String, val date: Long, val start: Int, val notes: String = "", val done: Boolean = false)
+
+/** Time spent studying on one day. The subject may be empty. */
+@Entity(tableName = "sessions")
+data class Session(@PrimaryKey(autoGenerate = true) val id: Int = 0, val date: Long, val kind: Activity, val subject: String, val minutes: Int)
 
 @Dao
 interface RoutineDao {
@@ -83,6 +92,15 @@ interface RoutineDao {
     @Upsert suspend fun setDeadlines(deadlines: List<Deadline>)
     @Delete suspend fun removeDeadline(deadline: Deadline)
     @Query("DELETE FROM deadlines") suspend fun clearDeadlines()
+    @Query("SELECT * FROM lessons") fun lessons(): Flow<List<Lesson>>
+    @Query("SELECT * FROM lessons") suspend fun lessonsNow(): List<Lesson>
+    @Upsert suspend fun setLessons(lessons: List<Lesson>)
+    @Query("DELETE FROM lessons") suspend fun clearLessons()
+    @Query("SELECT * FROM sessions") fun sessions(): Flow<List<Session>>
+    @Query("SELECT * FROM sessions") suspend fun sessionsNow(): List<Session>
+    @Upsert suspend fun setSessions(sessions: List<Session>)
+    @Delete suspend fun removeSession(session: Session)
+    @Query("DELETE FROM sessions") suspend fun clearSessions()
 
     @Transaction
     suspend fun replaceSlots(slots: List<Slot>) {
@@ -100,10 +118,14 @@ interface RoutineDao {
         setBaselines(backup.baselines)
         clearDeadlines()
         setDeadlines(backup.deadlines)
+        clearLessons()
+        setLessons(backup.lessons)
+        clearSessions()
+        setSessions(backup.sessions)
     }
 }
 
-@Database(entities = [Slot::class, Mark::class, Baseline::class, Deadline::class], version = 2, exportSchema = false)
+@Database(entities = [Slot::class, Mark::class, Baseline::class, Deadline::class, Lesson::class, Session::class], version = 3, exportSchema = false)
 abstract class RoutineDb : RoomDatabase() {
     abstract fun dao(): RoutineDao
 
@@ -114,10 +136,20 @@ abstract class RoutineDb : RoomDatabase() {
                 "(`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `subject` TEXT NOT NULL, `date` INTEGER NOT NULL, `exam` INTEGER NOT NULL)")
         }
 
+        private val addLessons = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `deadlines` ADD COLUMN `done` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `lessons` (`course` TEXT NOT NULL, `date` INTEGER NOT NULL, `start` INTEGER NOT NULL, " +
+                    "`notes` TEXT NOT NULL, `done` INTEGER NOT NULL, PRIMARY KEY(`course`, `date`, `start`))")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `sessions` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `date` INTEGER NOT NULL, " +
+                    "`kind` TEXT NOT NULL, `subject` TEXT NOT NULL, `minutes` INTEGER NOT NULL)")
+            }
+        }
+
         @Volatile private var instance: RoutineDb? = null
         fun get(context: Context): RoutineDb = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, RoutineDb::class.java, "routine.db")
-                .addMigrations(addDeadlines).build().also { instance = it }
+                .addMigrations(addDeadlines, addLessons).build().also { instance = it }
         }
     }
 }

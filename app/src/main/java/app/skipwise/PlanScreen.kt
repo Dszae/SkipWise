@@ -84,7 +84,7 @@ fun PlanScreen(routine: Routine, today: LocalDate, name: String, travel: Int, fr
         item { SectionTitle("Exams and assignments") }
         item {
             Panel {
-                for (deadline in routine.upcoming(today)) {
+                for (deadline in routine.late(today) + routine.upcoming(today)) {
                     DeadlineRow(deadline, today, usesNepaliDates()) { actions.deadline(deadline) }
                     Hairline()
                 }

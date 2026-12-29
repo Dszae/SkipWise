@@ -26,6 +26,7 @@ A calendar tells you when class is. SkipWise tells you "5 skips left" or "Go. Sk
 
 - **An answer for every class**, based on your college's minimum attendance. Theory and practical are counted separately, and cancelled classes don't count.
 - **Exams and assignments** with a countdown on Today and reminders the evening before and that morning. Exam days are never suggested for skipping.
+- **What if?** Tap a subject in Attendance and try it out: go to everything, miss a number of classes, or pick them one by one. It shows where you'd finish, and says so if the limit is out of reach.
 - **Home screen widget** with your next class and how many more you can skip.
 - **Reminders** 15 minutes before class, with the answer. When class ends it asks if you went, and you can reply from the notification.
 - **Catch up on missed days.** Today tells you when a class from the last two weeks isn't marked and takes you to it.
@@ -36,11 +37,16 @@ A calendar tells you when class is. SkipWise tells you "5 skips left" or "Go. Sk
 **Keep the notes**
 
 - **Board photos** go into an album for the class you're in, or any subject you choose, in your phone's own gallery (Android 10 or newer).
-- **Board search** finds a photo by the words written on it.
+- **Board search** finds a photo by the words written on it. You can correct what was misread, and add tags and bookmarks.
+- **Catch up on what you missed.** Every class has a page for notes, files (PDF, pictures, Office documents), its board photos and assignments. Skipped classes wait in a list until you've caught up.
+- **Share a class** as a QR code with your notes and assignments, or send the files too. Your attendance isn't in it.
+- **Revision sheets and flashcards** from lines like "F = ma" and "Inertia: resistance to a change in motion" in your notes and board photos. This runs on the phone and goes by how a line is written, so it won't catch everything.
+- **Semester activity:** a map of every day, with classes attended and time studied shown separately, plus streaks and totals by subject.
 
 **Set up fast**
 
 - Import your routine from an `.ics` file, a photo of the timetable, or a classmate's QR code.
+- Importing again shows what changed, warns about classes at the same time, and lets you turn down any change.
 - Save a backup file and restore it on a new phone, from the **i** on Today.
 - Updates arrive inside the app: it tells you when a new version is ready, and you tap Update.
 
@@ -54,7 +60,7 @@ SkipWise is new and has had little testing on real phones. If something breaks, 
 
 ## Privacy
 
-There's no account and no tracking. SkipWise goes online only to get updates from GitHub, and to send a problem report through the developer's website when you write one, and it's built so Google's photo reading library can't send usage statistics. Your attendance leaves the phone only if you show someone your Gang bunk code, share a report, save a backup somewhere else, or have Android's backup turned on. Board photos sit in your gallery, so your gallery app may back them up.
+There's no account and no tracking. SkipWise goes online only to get updates from GitHub, and to send a problem report through the developer's website when you write one, and it's built so Google's photo reading library can't send usage statistics. Your attendance leaves the phone only if you show someone your Gang bunk code, share a report, send a class's notes or files, save a backup somewhere else, or have Android's backup turned on. Board photos sit in your gallery, so your gallery app may back them up.
 
 ## Nepali dates
 

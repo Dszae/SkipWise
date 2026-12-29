@@ -68,6 +68,35 @@ class UpgradeTest {
             assertEquals(emptyList<Deadline>(), dao.deadlinesNow())
             dao.setDeadlines(listOf(exam))
             assertEquals(listOf(exam), dao.deadlinesNow().map { it.copy(id = 0) })
+            dao.setLessons(listOf(Lesson("Maths", 20000, 600, "Limits")))
+            dao.setSessions(listOf(Session(1, 20000, Activity.STUDY, "Maths", 30)))
+            assertEquals("Limits", dao.lessonsNow().single().notes)
+            assertEquals(30, dao.sessionsNow().single().minutes)
+        }
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = OfflineApp::class)
+class UpgradeFrom113Test {
+    /** The tables as 1.12 and 1.13 made them. */
+    @Test fun deadlinesSurviveTheUpgrade() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        SQLiteDatabase.openOrCreateDatabase(context.getDatabasePath("routine.db").apply { parentFile!!.mkdirs() }, null).use { db ->
+            for (sql in listOf(
+                "CREATE TABLE `slots` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `subject` TEXT NOT NULL, `practical` INTEGER NOT NULL, `teacher` TEXT NOT NULL, `room` TEXT NOT NULL, `day` INTEGER NOT NULL, `start` INTEGER NOT NULL, `end` INTEGER NOT NULL, `firstDay` INTEGER NOT NULL, `weeks` INTEGER NOT NULL)",
+                "CREATE TABLE `marks` (`course` TEXT NOT NULL, `date` INTEGER NOT NULL, `start` INTEGER NOT NULL, `status` TEXT NOT NULL, PRIMARY KEY(`course`, `date`, `start`))",
+                "CREATE TABLE `baselines` (`course` TEXT NOT NULL, `attended` INTEGER NOT NULL, `held` INTEGER NOT NULL, PRIMARY KEY(`course`))",
+                "CREATE TABLE `deadlines` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `subject` TEXT NOT NULL, `date` INTEGER NOT NULL, `exam` INTEGER NOT NULL)",
+                "INSERT INTO marks VALUES('Maths', 20000, 600, 'WENT')",
+                "INSERT INTO deadlines VALUES(4, 'Lab report', 'Physics', 20500, 0)",
+            )) db.execSQL(sql)
+            db.version = 2
+        }
+        val dao = RoutineDb.get(context).dao()
+        runBlocking {
+            assertEquals(listOf(Deadline(4, "Lab report", "Physics", 20500, exam = false, done = 0)), dao.deadlinesNow())
+            assertEquals(listOf(Mark("Maths", 20000, 600, Status.WENT)), dao.marksNow())
         }
     }
 }

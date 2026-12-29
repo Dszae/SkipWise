@@ -26,14 +26,18 @@ import java.time.LocalDateTime
 val Deadline.day: LocalDate get() = LocalDate.ofEpochDay(date)
 
 /** The evening before, and the morning of the day. */
-val Deadline.alerts: List<LocalDateTime> get() = listOf(day.minusDays(1).atTime(18, 0), day.atTime(7, 0))
+val Deadline.alerts: List<LocalDateTime> get() = if (done != 0L) emptyList() else listOf(day.minusDays(1).atTime(18, 0), day.atTime(7, 0))
 
-fun Routine.upcoming(today: LocalDate) = deadlines.filter { it.day >= today }.sortedWith(compareBy({ it.date }, { it.id }))
+fun Routine.upcoming(today: LocalDate) = deadlines.filter { it.day >= today && it.done == 0L }.sortedWith(compareBy({ it.date }, { it.id }))
+
+/** Assignments from the last two weeks that were never marked as done. */
+fun Routine.late(today: LocalDate) =
+    deadlines.filter { !it.exam && it.done == 0L && it.day < today && it.day >= today.minusDays(14) }.sortedBy { it.date }
 
 fun countdown(day: LocalDate, today: LocalDate) = when (val days = day.toEpochDay() - today.toEpochDay()) {
     0L -> "Today"
     1L -> "Tomorrow"
-    else -> "In $days days"
+    else -> if (days < 0) "Late" else "In $days days"
 }
 
 @Composable
@@ -77,6 +81,7 @@ fun DeadlineScreen(deadline: Deadline, subjects: List<String>, today: LocalDate,
         MainButton("Save", Modifier.fillMaxWidth(), title.isNotBlank() && day != null && day >= today) {
             onSave(deadline.copy(title = title.trim(), subject = subject, date = date!!, exam = exam))
         }
+        if (!isNew && !deadline.exam) SideButton("Mark as done", Modifier.fillMaxWidth()) { onSave(deadline.copy(done = today.toEpochDay())) }
         if (!isNew) TextButton(onRemove, Modifier.fillMaxWidth()) { Text("Remove", color = MaterialTheme.colorScheme.error) }
     }
     if (choosing) ChoiceDialog("Which subject?", subjects + "No subject", { choosing = false }) {

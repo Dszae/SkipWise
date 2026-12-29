@@ -25,6 +25,8 @@ import com.google.zxing.common.GlobalHistogramBinarizer
 import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
 import com.google.zxing.qrcode.QRCodeWriter
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.time.LocalDate
@@ -47,18 +49,45 @@ object ShareCode {
                 s.day, s.start, s.end, s.firstDay, s.weeks))
             if (withAttendance) for ((course, t) in student.tallies) add(row("A", course, t.attended, t.held))
         }
-        val zipped = ByteArrayOutputStream()
-        DeflaterOutputStream(zipped).use { it.write(rows.joinToString("\n").toByteArray()) }
-        return PREFIX + base45(zipped.toByteArray())
+        return PREFIX + pack(rows.joinToString("\n"))
     }
+
+    private fun pack(text: String): String {
+        val zipped = ByteArrayOutputStream()
+        DeflaterOutputStream(zipped).use { it.write(text.toByteArray()) }
+        return base45(zipped.toByteArray())
+    }
+
+    private fun unpack(text: String): String {
+        val bytes = InflaterInputStream(unbase45(text).inputStream())
+            .use { input -> ByteArray(MAX_BYTES + 1).let { it.copyOf(input.readFully(it)) } }
+        require(bytes.size <= MAX_BYTES)
+        return bytes.decodeToString()
+    }
+
+    private const val LESSON = "SKIPLESSON1:"
+
+    fun writeLesson(shared: SharedLesson): String = LESSON + pack(JSONObject()
+        .put("course", shared.lesson.course).put("date", shared.lesson.date).put("start", shared.lesson.start).put("notes", shared.lesson.notes)
+        .put("homework", JSONArray(shared.homework.map { JSONObject().put("title", it.title).put("date", it.date) })).toString())
+
+    /** Null for anything that isn't a sound lesson code. */
+    fun readLesson(text: String): SharedLesson? = runCatching {
+        require(text.startsWith(LESSON))
+        val json = JSONObject(unpack(text.removePrefix(LESSON)))
+        val lesson = Lesson(json.getString("course").take(140), json.getLong("date"), json.getInt("start"), json.getString("notes"))
+        require(lesson.course.isNotBlank() && lesson.date in 0..100_000 && lesson.start in 0 until 1440)
+        val homework = json.getJSONArray("homework").let { rows -> List(minOf(rows.length(), 20)) { rows.getJSONObject(it) } }.map {
+            Deadline(title = it.getString("title").take(80), subject = lesson.subject, date = it.getLong("date"), exam = false)
+        }
+        require(homework.all { it.title.isNotBlank() && it.date in 0..100_000 })
+        SharedLesson(lesson, homework)
+    }.getOrNull()
 
     /** Null for anything that isn't a sound SkipWise code. Codes come from strangers, so nothing is trusted. */
     fun read(text: String): Student? = runCatching {
         require(text.startsWith(PREFIX))
-        val bytes = InflaterInputStream(unbase45(text.removePrefix(PREFIX)).inputStream())
-            .use { input -> ByteArray(MAX_BYTES + 1).let { it.copyOf(input.readFully(it)) } }
-        require(bytes.size <= MAX_BYTES)
-        val rows = bytes.decodeToString().split("\n").map { it.split("\t") }
+        val rows = unpack(text.removePrefix(PREFIX)).split("\n").map { it.split("\t") }
         val slots = rows.filter { it[0] == "S" && it.size == 10 }.map { r ->
             Slot(subject = r[1].take(120), practical = r[2] == "1", teacher = r[3].take(120), room = r[4].take(120),
                 day = r[5].toInt(), start = r[6].toInt(), end = r[7].toInt(), firstDay = r[8].toLong(), weeks = r[9].toInt())

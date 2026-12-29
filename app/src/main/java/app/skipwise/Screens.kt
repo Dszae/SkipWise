@@ -33,7 +33,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
@@ -72,7 +71,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.time.DayOfWeek
@@ -100,7 +98,7 @@ private val fullDate = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLIS
 val screenPadding = PaddingValues(20.dp, 16.dp, 20.dp, 32.dp)
 
 fun Int.asTime(): String = "%d:%02d %s".format(Locale.ENGLISH, (this / 60 + 11) % 12 + 1, this % 60, if (this < 720) "am" else "pm")
-private fun Slot.hours() = "${start.asTime()} – ${end.asTime()}"
+fun Slot.hours() = "${start.asTime()} – ${end.asTime()}"
 
 /** The latest marks for a course, oldest first. Leaves out holidays still to come. */
 private fun Routine.register(course: String) =
@@ -146,6 +144,8 @@ fun TodayScreen(
     onHoliday: (List<Mark>, Boolean) -> Unit = { _, _ -> },
     nepali: Boolean = usesNepaliDates(),
     onDeadline: (Deadline) -> Unit = {},
+    onCatchUp: () -> Unit = {},
+    onActivity: () -> Unit = {},
     update: @Composable () -> Unit = {},
 ) {
     var choosing by rememberSaveable { mutableStateOf(false) }
@@ -250,6 +250,20 @@ fun TodayScreen(
                 Text("Nothing to skip", style = MaterialTheme.typography.bodyMedium, color = quietText)
             }
         }
+        if (offset == 0L) item {
+            val missed = remember(routine, today) { routine.toCatchUp(today).filter { it.day >= today.minusDays(14) } }
+            val week = remember(routine, today) {
+                routine.activity(timed.toSet()).filterKeys { it > today.toEpochDay() - 7 && it <= today.toEpochDay() }.values.sumOf { it.studied }
+            }
+            Panel {
+                if (missed.isNotEmpty()) {
+                    GoRow(if (missed.size == 1) "Catch up on 1 missed class" else "Catch up on ${missed.size} missed classes",
+                        missed.map { it.course }.distinct().joinToString(", "), onCatchUp)
+                    Hairline()
+                }
+                GoRow("Semester activity", if (week == 0) "No study time in the last 7 days" else "Studied ${week.asDuration()} in the last 7 days", onActivity)
+            }
+        }
         if (classes.any { routine.statusOf(it, date) != Status.CANCELLED }) item {
             TextButton({ onMark(classes, date, Status.CANCELLED) }, Modifier.fillMaxWidth()) { Text("Holiday, cancel all classes") }
         }
@@ -265,6 +279,16 @@ fun TodayScreen(
         onPhoto(routine.courses[it])
     }
 }
+
+@Composable
+private fun GoRow(title: String, note: String, onClick: () -> Unit) =
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(16.dp, 12.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(note, style = MaterialTheme.typography.bodySmall, color = quietText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Icon(painterResource(R.drawable.ic_next), null, Modifier.size(16.dp), tint = quietText)
+    }
 
 /** Cancels every class between two dates. When they're all cancelled already, it puts them back. */
 @Composable
@@ -392,8 +416,7 @@ private fun ClassRow(slot: Slot, routine: Routine, warning: String?, started: Bo
 }
 
 @Composable
-fun AttendanceScreen(routine: Routine, onBaseline: (Baseline) -> Unit, onMinPercent: (Int) -> Unit) {
-    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+fun AttendanceScreen(routine: Routine, onCourse: (String) -> Unit, onMinPercent: (Int) -> Unit) {
     val all = routine.courses.map(routine::tally)
     val total = Tally(all.sumOf { it.attended }, all.sumOf { it.held })
 
@@ -421,14 +444,14 @@ fun AttendanceScreen(routine: Routine, onBaseline: (Baseline) -> Unit, onMinPerc
                 }
             }
         }
-        item { Text("Tap a subject to add attendance from before you used SkipWise", style = MaterialTheme.typography.bodySmall, color = quietText) }
+        item { Text("Tap a subject to try out skipping or attending, and to add attendance from before you used SkipWise", style = MaterialTheme.typography.bodySmall, color = quietText) }
         item {
             Panel {
                 routine.courses.forEachIndexed { i, course ->
                     if (i > 0) Hairline()
                     val tally = routine.tally(course)
                     val verdict = tally.verdict(routine.minPercent)
-                    Column(Modifier.clickable(onClickLabel = "Add earlier attendance") { editing = course }.fillMaxWidth().padding(16.dp),
+                    Column(Modifier.clickable(onClickLabel = "Open") { onCourse(course) }.fillMaxWidth().padding(16.dp),
                         Arrangement.spacedBy(8.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             Text(course, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
@@ -443,35 +466,7 @@ fun AttendanceScreen(routine: Routine, onBaseline: (Baseline) -> Unit, onMinPerc
             }
         }
     }
-
-    editing?.let { course ->
-        val before = routine.baselines.find { it.course == course }
-        var attended by rememberSaveable(course) { mutableStateOf(before?.attended?.toString().orEmpty()) }
-        var held by rememberSaveable(course) { mutableStateOf(before?.held?.toString().orEmpty()) }
-        val typed = readBaseline(course, attended, held)
-        AlertDialog(
-            onDismissRequest = { editing = null },
-            title = { Text(course) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Count only classes you haven't marked in this app.")
-                    NumberField("Classes held", held) { held = it }
-                    NumberField("Classes you went to", attended) { attended = it }
-                }
-            },
-            confirmButton = {
-                TextButton({ onBaseline(typed!!); editing = null }, enabled = typed != null) { Text("Save") }
-            },
-            dismissButton = { TextButton({ editing = null }) { Text("Cancel") } },
-        )
-    }
 }
-
-@Composable
-private fun NumberField(label: String, value: String, onChange: (String) -> Unit) = OutlinedTextField(
-    value, onChange, label = { Text(label) }, singleLine = true,
-    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-)
 
 @Composable
 fun quietSlider() = SliderDefaults.colors(activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent,
@@ -541,29 +536,39 @@ fun ChoiceDialog(title: String, choices: List<String>, onDismiss: () -> Unit, on
     confirmButton = { TextButton(onDismiss) { Text("Cancel") } },
 )
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun PhotosScreen(photos: List<BoardPhoto>, texts: Map<String, String>, courses: List<String>, onOpen: (BoardPhoto) -> Unit, onDelete: (BoardPhoto) -> Unit, onMove: (BoardPhoto, String) -> Unit) {
     var deleting by remember { mutableStateOf<BoardPhoto?>(null) }
     var moving by remember { mutableStateOf<BoardPhoto?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
-    val found = photos.search(query, texts)
+    var byDate by rememberSaveable { mutableStateOf(false) }
+    var tag by rememberSaveable { mutableStateOf<String?>(null) }
+    val tags = photos.flatMap { it.tags }.distinct().sorted()
+    val found = photos.search(query, texts).filter { tag !in tags || tag in it.tags }
     LazyVerticalGrid(
         GridCells.Adaptive(96.dp), contentPadding = screenPadding,
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         fun wide(content: @Composable () -> Unit) = item(span = { GridItemSpan(maxLineSpan) }) { content() }
         wide {
-            ScreenTitle("Photos", if (photos.isEmpty()) "Take a board photo from Today during class. It's filed under that subject."
-                else "Hold a photo to delete or move it")
+            Text(if (photos.isEmpty()) "Take a board photo from Today during class. It's filed under that subject."
+                else "Hold a photo to delete or move it", style = MaterialTheme.typography.bodyMedium, color = quietText)
         }
         if (photos.isNotEmpty()) wide {
             OutlinedTextField(query, { query = it }, placeholder = { Text("Search the boards") }, singleLine = true, shape = MaterialTheme.shapes.small)
         }
+        if (photos.isNotEmpty()) wide {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(byDate, { byDate = !byDate }, { Text("By date") })
+                for (one in tags) FilterChip(tag == one, { tag = if (tag == one) null else one }, { Text(one) })
+            }
+        }
         if (photos.isNotEmpty() && found.isEmpty()) wide {
             Text("Nothing found. Handwriting is often misread, so try another word.", Modifier.padding(top = 12.dp), color = quietText)
         }
-        for ((album, inAlbum) in found.groupBy { it.album }.toSortedMap()) {
+        val groups = if (byDate) found.groupBy { it.taken?.format(fullDate) ?: "No date" } else found.groupBy { it.album }.toSortedMap()
+        for ((album, inAlbum) in groups) {
             wide {
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(Modifier.weight(1f)) { SectionTitle(album) }
@@ -595,16 +600,23 @@ fun PhotosScreen(photos: List<BoardPhoto>, texts: Map<String, String>, courses: 
     }
 }
 
+/** The photo at about [size] pixels, or null while it loads. */
 @Composable
-private fun Thumbnail(photo: BoardPhoto, modifier: Modifier) {
+fun thumbnail(photo: BoardPhoto, size: Int): ImageBitmap? {
     val resolver = LocalContext.current.contentResolver
     val image by produceState<ImageBitmap?>(null, photo.uri) {
         if (boardsSupported) value = withContext(Dispatchers.IO) {
             // Null leaves a plain tile, for example when the photo was just deleted in the gallery
-            runCatching { resolver.loadThumbnail(photo.uri, Size(320, 320), null).asImageBitmap() }.getOrNull()
+            runCatching { resolver.loadThumbnail(photo.uri, Size(size, size), null).asImageBitmap() }.getOrNull()
         }
     }
-    Box(Modifier.aspectRatio(1f).clip(MaterialTheme.shapes.small)
+    return image
+}
+
+@Composable
+fun Thumbnail(photo: BoardPhoto, modifier: Modifier, shape: Modifier = Modifier) {
+    val image = thumbnail(photo, 320)
+    Box(shape.aspectRatio(1f).clip(MaterialTheme.shapes.small)
         .background(MaterialTheme.colorScheme.surfaceContainerHighest)
         .semantics { contentDescription = photo.name }.then(modifier)) {
         image?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
@@ -613,7 +625,7 @@ private fun Thumbnail(photo: BoardPhoto, modifier: Modifier) {
 
 /** Check and fix an imported routine before it's saved. Also used to edit the current one. */
 @Composable
-fun ReviewScreen(drafts: List<Slot>, onChange: (List<Slot>) -> Unit, onCancel: () -> Unit, onSave: () -> Unit) {
+fun ReviewScreen(drafts: List<Slot>, saveLabel: String, onChange: (List<Slot>) -> Unit, onCancel: () -> Unit, onSave: () -> Unit) {
     var editing by rememberSaveable { mutableStateOf<Int?>(null) } // -1 adds a class
     var leaving by rememberSaveable { mutableStateOf(false) }
     BackHandler { leaving = true }
@@ -629,7 +641,7 @@ fun ReviewScreen(drafts: List<Slot>, onChange: (List<Slot>) -> Unit, onCancel: (
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Row(Modifier.padding(20.dp, 12.dp), Arrangement.spacedBy(8.dp)) {
             SideButton("Cancel") { leaving = true }
-            MainButton("Save routine", Modifier.weight(1f), drafts.isNotEmpty(), onSave)
+            MainButton(saveLabel, Modifier.weight(1f), drafts.isNotEmpty(), onSave)
         }
     }
 
