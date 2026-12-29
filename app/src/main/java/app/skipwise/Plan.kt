@@ -49,6 +49,16 @@ fun Routine.classesBetween(from: LocalDate, to: LocalDate): List<Mark> =
         slots.filter { it.isOn(date) }.map { Mark(it.course, date.toEpochDay(), it.start, Status.CANCELLED) }
     }.toList()
 
+/** Classes from the last two weeks with no answer. They count for nothing, so the percentage is off until they're marked. */
+fun Routine.unmarked(today: LocalDate): List<Mark> {
+    // A course counts from its first attendance in the app. Anything earlier belongs in the baseline
+    val since = marks.filter { it.status != Status.CANCELLED }.groupBy { it.course }.mapValues { (_, mine) -> mine.minOf { it.date } }
+    val marked = marks.map { Triple(it.course, it.date, it.start) }.toSet()
+    return classesBetween(today.minusDays(14), today.minusDays(1)).filter {
+        it.date >= (since[it.course] ?: Long.MAX_VALUE) && Triple(it.course, it.date, it.start) !in marked
+    }
+}
+
 data class Holiday(val date: LocalDate, val missed: List<Slot>, val daysOff: Int)
 
 /** The best days to skip in the next two months: most days off in a row for the fewest classes. */

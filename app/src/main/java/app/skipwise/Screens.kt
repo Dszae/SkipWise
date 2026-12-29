@@ -163,6 +163,8 @@ fun TodayScreen(
         date.atStartOfDay().plusMinutes(it.end.toLong()) > now && routine.statusOf(it, date) != Status.CANCELLED
     }
 
+    val unmarked = remember(routine, today) { routine.unmarked(today) }.filter { it.date != date.toEpochDay() }
+
     LazyColumn(contentPadding = screenPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -179,6 +181,16 @@ fun TodayScreen(
         }
         item { WeekStrip(date, today, routine) { offset = it.toEpochDay() - today.toEpochDay() } }
         item { update() }
+        if (unmarked.isNotEmpty() && date <= today) item {
+            Panel {
+                Row(Modifier.padding(16.dp, 8.dp, 8.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (unmarked.size == 1) "1 class on another day isn't marked, so it doesn't count yet"
+                        else "${unmarked.size} classes on other days aren't marked, so they don't count yet",
+                        Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    TextButton({ offset = unmarked.first().date - today.toEpochDay() }) { Text("Mark") }
+                }
+            }
+        }
         // Too late to be useful once the day has started
         if (classes.isNotEmpty() && !started(classes.minBy { it.start })) worthGoing(routine.student("", today), date, travel)?.let { warning ->
             item { Panel { Text(warning, Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium) } }

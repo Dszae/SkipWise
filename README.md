@@ -28,6 +28,7 @@ A calendar tells you when class is. SkipWise tells you "5 skips left" or "Go. Sk
 - **Exams and assignments** with a countdown on Today and reminders the evening before and that morning. Exam days are never suggested for skipping.
 - **Home screen widget** with your next class and how many more you can skip.
 - **Reminders** 15 minutes before class, with the answer. When class ends it asks if you went, and you can reply from the notification.
+- **Catch up on missed days.** Today tells you when a class from the last two weeks isn't marked and takes you to it.
 - **Long holidays** such as Dashain: pick the first and last day, and every class between them is cancelled.
 - **Cancellation warnings** for classes that often don't happen: "Cancelled 4 of the last 6 Fridays. Check before you leave home."
 
