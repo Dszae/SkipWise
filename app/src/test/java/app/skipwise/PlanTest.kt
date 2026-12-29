@@ -29,6 +29,7 @@ private fun student(name: String, attended: Int, held: Int, vararg except: Pair<
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class PlanLogicTest {
+    init { java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("UTC")) } // no Nepali holidays among the made-up dates
     @Test fun findsLongWeekendsFirst() {
         val best = findHolidays(student("You", 17, 20), sunday)
         assertEquals(LocalDate.of(2027, 1, 1), best[0].date) // Friday, with a free Saturday and Sunday

@@ -7,6 +7,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
+import kotlin.math.floor
 
 class NepaliDay(val year: Int, val month: Int, val day: Int, val monthLength: Int) {
     val monthName get() = listOf("Baisakh", "Jestha", "Ashadh", "Shrawan", "Bhadra", "Ashwin",
@@ -14,32 +15,32 @@ class NepaliDay(val year: Int, val month: Int, val day: Int, val monthLength: In
 }
 
 object NepaliDate {
+    private const val FIRST_YEAR = 2082
     private val yearStart = LocalDate.of(2025, 4, 14) // 1 Baisakh 2082
-    // Month lengths from github.com/medic/bikram-sambat
-    // shortcut: covers 2082-2085 BS, add years when the calendar for them is out
-    private val months = listOf(
-        listOf(31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30), // 2082
-        listOf(31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30), // 2083
-        listOf(31, 31, 32, 31, 31, 30, 30, 30, 29, 30, 30, 30), // 2084
-        listOf(31, 32, 31, 32, 30, 31, 30, 30, 29, 30, 30, 30), // 2085
-    )
+    // A month begins when the sun reaches its sign, so each comes round after one solar year. Days from yearStart to every
+    // month of 2082, fitted to the lengths in github.com/medic/bikram-sambat. They give all of 2000 to 2083 exactly.
+    // Its later years break the pattern, so they aren't used
+    private const val YEAR = 365.258756481
+    private val monthStarts = listOf(.2385, 31.155, 62.5915, 94.004, 125.7075, 156.7345, 187.179, 217.074, 246.5565, 276.1685, 305.3085, 335.1335)
+
+    /** Days from [yearStart]. Month 13 is the next year's first. */
+    private fun start(year: Int, month: Int): Int =
+        if (month == 13) start(year + 1, 1) else floor(monthStarts[month - 1] + (year - FIRST_YEAR) * YEAR).toInt()
 
     fun toAd(year: Int, month: Int, day: Int): LocalDate? {
-        val lengths = months.getOrNull(year - 2082) ?: return null
-        if (month !in 1..12 || day !in 1..lengths[month - 1]) return null
-        val days = months.take(year - 2082).sumOf { it.sum() } + lengths.take(month - 1).sum() + day - 1
-        return yearStart.plusDays(days.toLong())
+        if (year < FIRST_YEAR || month !in 1..12 || day !in 1..start(year, month + 1) - start(year, month)) return null
+        return yearStart.plusDays(start(year, month) + day - 1L)
     }
 
-    /** Null outside the years above. */
+    /** Null before 2082. */
     fun fromAd(date: LocalDate): NepaliDay? {
-        var left = ChronoUnit.DAYS.between(yearStart, date)
-        if (left < 0) return null
-        for ((y, lengths) in months.withIndex()) for ((m, length) in lengths.withIndex()) {
-            if (left < length) return NepaliDay(2082 + y, m + 1, left.toInt() + 1, length)
-            left -= length
-        }
-        return null
+        val days = ChronoUnit.DAYS.between(yearStart, date).toInt()
+        if (days < 0) return null
+        var year = FIRST_YEAR + (days / YEAR).toInt()
+        if (days >= start(year + 1, 1)) year++
+        if (days < start(year, 1)) year--
+        val month = (12 downTo 1).first { start(year, it) <= days }
+        return NepaliDay(year, month, days - start(year, month) + 1, start(year, month + 1) - start(year, month))
     }
 }
 

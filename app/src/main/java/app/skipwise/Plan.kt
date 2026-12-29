@@ -98,6 +98,7 @@ fun cancelWarning(slot: Slot, marks: List<Mark>, today: LocalDate): String? {
     val recent = days.toSortedMap(reverseOrder())
         .filterKeys { LocalDate.ofEpochDay(it).dayOfWeek.value == slot.day }
         // A holiday cancels everything and says nothing about this class. A day with one class needs a cancelled neighbour to tell
+        .filterNot { (date, _) -> usesNepaliDates() && PublicHolidays.countrywide(LocalDate.ofEpochDay(date)) }
         .filterNot { (date, day) -> allCancelled(date) && (day.size > 1 || allCancelled(date - 1) || allCancelled(date + 1)) }
         .values.mapNotNull { day -> day.find { it.course == slot.course && it.start == slot.start } }
         .take(6)

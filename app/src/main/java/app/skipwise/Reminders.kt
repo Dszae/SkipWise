@@ -50,6 +50,7 @@ object Reminders {
     const val MARK = "app.skipwise.MARK"
 
     suspend fun schedule(context: Context, from: LocalDateTime = LocalDateTime.now()) {
+        PublicHolidays.cancelClasses(context, from.toLocalDate())
         NextClassWidget.refresh(context)
         val alarms = context.getSystemService(AlarmManager::class.java)
         val dao = RoutineDb.get(context).dao()

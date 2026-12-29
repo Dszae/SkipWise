@@ -361,6 +361,7 @@ class RoutineViewModel(private val app: Application) : AndroidViewModel(app) {
                 for (code in backup.friends) ShareCode.read(code)?.let { putString(it.name, code) }
             }
             friends = readFriends()
+            PublicHolidays.startOver(app)
             Reminders.schedule(app)
             message = "Your backup is restored."
         }

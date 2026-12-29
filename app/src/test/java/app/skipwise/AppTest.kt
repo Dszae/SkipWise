@@ -32,9 +32,10 @@ import java.io.File
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-/** Has already checked for updates today, so tests stay off the network. */
+/** Has already checked for updates today, so tests stay off the network. Outside Nepal, so its holidays don't depend on today's date. */
 open class OfflineApp : android.app.Application() {
     override fun onCreate() {
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("UTC"))
         super.onCreate()
         prefs().edit().putLong("checked", System.currentTimeMillis()).commit()
     }

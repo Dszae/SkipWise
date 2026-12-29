@@ -6,6 +6,7 @@ import androidx.room.Database
 import androidx.room.Delete
 import androidx.room.Entity
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
@@ -69,6 +70,7 @@ interface RoutineDao {
     @Query("SELECT * FROM baselines") fun baselines(): Flow<List<Baseline>>
     @Query("SELECT * FROM baselines") suspend fun baselinesNow(): List<Baseline>
     @Upsert suspend fun mark(marks: List<Mark>)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun markNew(marks: List<Mark>)
     @Delete suspend fun unmark(marks: List<Mark>)
     @Upsert suspend fun setBaseline(baseline: Baseline)
     @Insert suspend fun insertSlots(slots: List<Slot>)

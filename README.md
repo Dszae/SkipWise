@@ -29,7 +29,8 @@ A calendar tells you when class is. SkipWise tells you "5 skips left" or "Go. Sk
 - **Home screen widget** with your next class and how many more you can skip.
 - **Reminders** 15 minutes before class, with the answer. When class ends it asks if you went, and you can reply from the notification.
 - **Catch up on missed days.** Today tells you when a class from the last two weeks isn't marked and takes you to it.
-- **Long holidays** such as Dashain: pick the first and last day, and every class between them is cancelled.
+- **Public holidays in Nepal** cancel classes by themselves, every year, on phones set to Nepal's time. Dashain, Tihar, Lhosar and the rest are worked out from the moon. If your college has class anyway, one tap puts it back.
+- **Longer college holidays:** pick the first and last day, and every class between them is cancelled.
 - **Cancellation warnings** for classes that often don't happen: "Cancelled 4 of the last 6 Fridays. Check before you leave home."
 
 **Keep the notes**
@@ -57,10 +58,11 @@ There's no account and no tracking. SkipWise goes online only to get updates fro
 
 ## Nepali dates
 
-Some college systems export `.ics` files with Bikram Sambat dates written as if they were English ones, which puts classes in the year 2083 AD. SkipWise converts these. If the file names a weekday, that wins over the date. On phones set to Nepal's time, Today and the holiday calendar show Bikram Sambat dates too. Month lengths cover 2082 to 2085 BS and come from [medic/bikram-sambat](https://github.com/medic/bikram-sambat).
+Some college systems export `.ics` files with Bikram Sambat dates written as if they were English ones, which puts classes in the year 2083 AD. SkipWise converts these. If the file names a weekday, that wins over the date. On phones set to Nepal's time, Today and the holiday calendar show Bikram Sambat dates too. Month lengths are calculated, and match [medic/bikram-sambat](https://github.com/medic/bikram-sambat) for every month from 2000 to 2083 BS.
 
 ## Known limits
 
+- Public holidays are calculated, not downloaded. They match the government's lists for 2082 and 2083 BS, but a later list can move a festival by a day, or add or drop a holiday. Eid isn't included. Holi and holidays only for the Kathmandu Valley or for women are named on Today but don't cancel classes.
 - Reading a routine from a photo is rough. Expect to correct some classes.
 - Board search reads printed and neat English writing. Messy handwriting and Nepali text usually won't be found.
 - Version 1.3 and older can't update themselves. Install 1.4 from this page once, and later updates come through the app.

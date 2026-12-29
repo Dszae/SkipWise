@@ -163,6 +163,7 @@ fun TodayScreen(
         date.atStartOfDay().plusMinutes(it.end.toLong()) > now && routine.statusOf(it, date) != Status.CANCELLED
     }
 
+    val publicHoliday = if (nepali) PublicHolidays.on(date) else null
     val unmarked = remember(routine, today) { routine.unmarked(today) }.filter { it.date != date.toEpochDay() }
 
     LazyColumn(contentPadding = screenPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -172,6 +173,8 @@ fun TodayScreen(
                     Text(dayName(date.dayOfWeek.value), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
                     Text(listOfNotNull(date.format(dayAndMonth), if (nepali) NepaliDate.fromAd(date)?.run { "$day $monthName $year" } else null).joinToString(", "),
                         style = MaterialTheme.typography.bodyMedium, color = quietText)
+                    if (publicHoliday != null) Text(publicHoliday.run { name + if (only == null) ", public holiday" else ", holiday for $only" },
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
                 }
                 if (offset != 0L) TextButton({ offset = 0 }) { Text("Today") }
                 IconAction(R.drawable.ic_previous, "Previous week") { offset -= 7 }
@@ -233,6 +236,10 @@ fun TodayScreen(
                     }
                 }
             }
+        }
+        if (publicHoliday != null && publicHoliday.only == null && classes.any { routine.statusOf(it, date) == Status.CANCELLED }) item {
+            Text("Cancelled for the holiday. If your college has class, tap Cancelled to put it back.",
+                style = MaterialTheme.typography.bodySmall, color = quietText)
         }
         if (rest.any { !started(it) && routine.statusOf(it, date) == null }) item {
             Text("Tap a later class to mark it cancelled", style = MaterialTheme.typography.bodySmall, color = quietText)
