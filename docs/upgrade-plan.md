@@ -41,4 +41,4 @@ Attached files are in the app's own storage under `materials`, 25 MB each at mos
 - Study time is typed in or comes from flashcards. There's no timer.
 - A class's files travel through Android's share sheet, because a QR code only has room for text.
 - Clashes are checked when a routine is imported, not when it's edited by hand.
-- It has only been tested on a computer. The camera, opening and sending files, and scanning a class code still need a try on a real phone.
+- 1.14 has had one quick try on a real phone. The camera, opening and sending files, and scanning a class code haven't been checked there one by one.

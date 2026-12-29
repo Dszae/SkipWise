@@ -2,7 +2,7 @@
 
 **Can I skip this class?** SkipWise is a free Android app that answers that for every class on your college routine.
 
-A calendar tells you when class is. SkipWise tells you "5 skips left" or "Go. Skip this and you're at 73%."
+A calendar tells you when class is. SkipWise tells you "5 skips left" or "Go. Skip this and you're at 73%." When you do skip, it keeps a list of what you missed, with a place for the notes, files and board photos you need to catch up.
 
 [**Download the APK**](https://github.com/Dszae/SkipWise/releases/latest) · Android 8 or newer · No ads, no account
 
@@ -11,6 +11,12 @@ A calendar tells you when class is. SkipWise tells you "5 skips left" or "Go. Sk
   <img src="docs/plan.png" width="24%" alt="Suggested days to skip, and days a group of friends can all skip">
   <img src="docs/attendance.png" width="24%" alt="Attendance percentage for each subject">
   <img src="docs/report.png" width="24%" alt="A weekly damage report showing 81% attendance and four skipped classes">
+</p>
+<p>
+  <img src="docs/class.png" width="24%" alt="A missed class with its notes, an attached PDF, assignments and share buttons">
+  <img src="docs/what-if.png" width="24%" alt="Trying out what happens to attendance if every class left is missed">
+  <img src="docs/activity.png" width="24%" alt="A map of the semester showing classes attended and time studied each day">
+  <img src="docs/changes.png" width="24%" alt="An imported routine compared with the saved one, with a tick box for each change">
 </p>
 
 ## Features
@@ -29,7 +35,7 @@ A calendar tells you when class is. SkipWise tells you "5 skips left" or "Go. Sk
 - **What if?** Tap a subject in Attendance and try it out: go to everything, miss a number of classes, or pick them one by one. It shows where you'd finish, and says so if the limit is out of reach.
 - **Home screen widget** with your next class and how many more you can skip.
 - **Reminders** 15 minutes before class, with the answer. When class ends it asks if you went, and you can reply from the notification.
-- **Catch up on missed days.** Today tells you when a class from the last two weeks isn't marked and takes you to it.
+- **Unmarked classes.** Today tells you when a class from the last two weeks isn't marked and takes you to it.
 - **Public holidays in Nepal** cancel classes by themselves, every year, on phones set to Nepal's time. Dashain, Tihar, Lhosar and the rest are worked out from the moon. If your college has class anyway, one tap puts it back.
 - **Longer college holidays:** pick the first and last day, and every class between them is cancelled.
 - **Cancellation warnings** for classes that often don't happen: "Cancelled 4 of the last 6 Fridays. Check before you leave home."
